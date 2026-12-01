@@ -62,10 +62,48 @@ For small changes, the Lead may skip stages and use only the relevant roles. Whe
 - Separate tests **actually run** from verifications **proposed**.
 - Respect previously approved decisions and preserve existing product conventions unless the request requires a change.
 
+## Figma across the team
+
+Figma is the team's shared workspace. Every agent has a **Figma touchpoint** section stating what it reads, what it writes, and its fallback when the Figma MCP is unavailable.
+
+| Agent | Reads | Writes |
+|---|---|---|
+| Lead | Existing screens (`get_screenshot`, `get_metadata`) | Brief as a Figma spec, FigJam plan board, scope diagrams |
+| UX | Screens, FigJam boards, screen recordings | User flows, journey maps, state machines, synthesis boards in FigJam |
+| UI | Design system: libraries, components, variables | Screens, components, tokens, motion specs in Figma |
+| Engineer | Design context, variables, motion | Code Connect mappings; built pages pushed back to Figma for comparison |
+| Reviewer | Approved frames, variables, comments | Annotated findings on a *Review* page |
+
+Rules:
+
+- Load `figma:figma-use` before any `use_figma` call, `figma:figma-design-to-code` before `get_design_context`, `figma:figma-generate-diagram` before `generate_diagram`, and `figma:figma-create-new-file` before `create_new_file`.
+- The Lead records the Figma file key in the brief; every handoff passes file key + node IDs, not just screenshots.
+- Figma skills come from the [Figma plugin](https://github.com/figma/mcp-server-guide) (Figma MCP server + skills).
+
 ## Skills and references
 
-- Each agent may have **at most eight loadable skills**, counting both local and external ones. Reference sources and variants of the same skill do not take extra slots. At the limit, replace an existing skill only if another adds more value to the role.
+- Each agent may have **at most eight loadable skills**, counting both local and external ones. Reference sources and variants of the same skill do not take extra slots. **Figma skills are a required integration family and do not count toward the eight** — they live in each agent's *Figma touchpoint* section. At the limit, replace an existing skill only if another adds more value to the role.
 - The three skills in `skills/` use the `SKILL.md` format and are included in full. Each agent states when to load a local skill and links to the source of each external integration.
 - To enable an external integration, load or install the skill and its auxiliary files following the vendor's documentation. Links serve as configuration references. In chats with attachments, include the skill files the task requires. When an integration is unavailable, apply the agent's local procedure and record what remains pending.
 - Use [REFERENCES.md](REFERENCES.md) for project taste and context. The Lead reads it at the start and shares only the relevant references with each role.
-- Skills by Matt Pocock are labeled with the author's name. Load his version of `prototype` to follow the logic and visual modes described in the agents; if you install it, keep its auxiliary files `LOGIC.md` and `UI.md`. The operational summaries inside each agent work in chats without installation.
+- Skills by Matt Pocock are labeled with the author's name. The UX agent uses his `prototype` in **logic** mode; if you install it, keep its auxiliary files `LOGIC.md` and `UI.md`. The UI agent uses Emil Kowalski's `prototype` (visual variants behind a picker). The operational summaries inside each agent work in chats without installation.
+
+### Skill sources
+
+| Source | Skills used | Used by |
+|---|---|---|
+| Local (`skills/`) | `product-problem-framing`, `ux-evidence-synthesis`, `usability-test-planning` | Lead, UX |
+| [Figma plugin](https://github.com/figma/mcp-server-guide) | `figma-use`, `figma-spec`, `figma-use-figjam`, `figma-generate-diagram`, `generate-project-plan`, `video-interaction-mapper`, `figma-generate-design`, `figma-generate-library`, `figma-use-motion`, `figma-design-to-code`, `figma-implement-motion`, `figma-code-connect`, `figma-code-workflows`, `figma-create-new-file` | All |
+| [cuellarfr/design-skills](https://github.com/cuellarfr/design-skills) | `ux-strategy`, `design-ops`, `ux-research`, `journey-mapping`, `interaction-design`, `ux-writing`, `design-systems`, `design-critique`, `accessibility-audit` | Lead, UX, UI, Reviewer |
+| [Anthropic design plugin](https://github.com/anthropics/knowledge-work-plugins) | `research-synthesis`, `user-research`, `ux-copy`, `design-system`, `design-critique`, `accessibility-review` (variants) | UX, UI, Reviewer |
+| [anthropics/skills](https://github.com/anthropics/skills) | `frontend-design` | UI |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) | `learn-taste`, `apple-design`, `prototype`, `animate`, `animation-performance`, `emil-design-eng`, `break-ui`, `review-animations` | Lead, UI, Engineer, Reviewer |
+| [jakubkrehel/skills](https://github.com/jakubkrehel/skills) | `better-typography`, `better-accessibility` | UI, Engineer, Reviewer |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `typeset`, `layout`, `polish`, `critique`, `audit` | UI, Reviewer |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | `design-taste-frontend` | UI |
+| [Shift Nudge](https://shiftnudge.com/skill) | `nudge` | UI |
+| [shadcn-ui/ui](https://github.com/shadcn-ui/ui) | `shadcn` | Engineer |
+| [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines` | Engineer, Reviewer |
+| [microsoft/playwright-cli](https://github.com/microsoft/playwright-cli) | `playwright-cli` | Engineer, Reviewer |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grill-me`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review` | Lead, UX, Engineer, Reviewer |
+| [BMad Method](https://docs.bmad-method.org/) | `bmad-agent-pm`, Sally | Lead, UX |
