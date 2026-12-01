@@ -165,14 +165,38 @@ final class NameLabel {
     func hide() { hideTimer?.invalidate(); panel.orderOut(nil) }
 }
 
-// MARK: - Side dock (a dark pill on the right edge that holds the mascots, with a + button)
+// MARK: - Side dock: a dark tab glued to the right edge of the screen (concave flares top and bottom), with a + button
+
+final class DockShapeView: NSView {
+    static let flare: CGFloat = 16
+    override var isFlipped: Bool { false }
+    override func draw(_ dirtyRect: NSRect) {
+        let W = bounds.width, f = DockShapeView.flare, top = bounds.height - f, bottom = f
+        let r = min(W / 2, 24)
+        let p = NSBezierPath()
+        p.move(to: NSPoint(x: W, y: bounds.height))
+        p.curve(to: NSPoint(x: W - f, y: top), controlPoint1: NSPoint(x: W, y: top + f * 0.45), controlPoint2: NSPoint(x: W - f * 0.45, y: top))
+        p.line(to: NSPoint(x: r, y: top))
+        p.curve(to: NSPoint(x: 0, y: top - r), controlPoint1: NSPoint(x: r * 0.45, y: top), controlPoint2: NSPoint(x: 0, y: top - r * 0.55))
+        p.line(to: NSPoint(x: 0, y: bottom + r))
+        p.curve(to: NSPoint(x: r, y: bottom), controlPoint1: NSPoint(x: 0, y: bottom + r * 0.55), controlPoint2: NSPoint(x: r * 0.45, y: bottom))
+        p.line(to: NSPoint(x: W - f, y: bottom))
+        p.curve(to: NSPoint(x: W, y: 0), controlPoint1: NSPoint(x: W - f * 0.45, y: bottom), controlPoint2: NSPoint(x: W, y: bottom - f * 0.45))
+        p.close()
+        NSColor(calibratedRed: 0.067, green: 0.067, blue: 0.075, alpha: 0.97).setFill()
+        p.fill()
+        NSColor(white: 1, alpha: 0.07).setStroke()
+        p.lineWidth = 1
+        p.stroke()
+    }
+}
 
 final class SideDock {
     let panel: NSPanel
-    private let blur = NSVisualEffectView()
+    private let shape = DockShapeView()
     private let plus = NSButton()
     var onPlus: (() -> Void)?
-    static let plusHeight: CGFloat = 34
+    static let plusHeight: CGFloat = 40
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -182,30 +206,27 @@ final class SideDock {
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        blur.material = .hudWindow
-        blur.blendingMode = .behindWindow
-        blur.state = .active
-        blur.wantsLayer = true
-        blur.layer?.masksToBounds = true
-        blur.layer?.borderWidth = 1
-        blur.layer?.borderColor = NSColor(white: 1, alpha: 0.08).cgColor
         plus.isBordered = false
-        plus.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Abrir o Orb Crew")
-        plus.contentTintColor = NSColor(white: 1, alpha: 0.6)
+        plus.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Novo agente")
+        plus.contentTintColor = NSColor(white: 1, alpha: 0.62)
         plus.target = self
         plus.action = #selector(tapPlus)
-        plus.toolTip = "Criar ou editar agentes"
-        blur.addSubview(plus)
-        panel.contentView = blur
+        plus.toolTip = "Novo mascote e agente"
+        shape.addSubview(plus)
+        panel.contentView = shape
     }
 
-    func place(_ frame: NSRect, animated: Bool) {
-        blur.layer?.cornerRadius = frame.width / 2
-        plus.frame = NSRect(x: 0, y: 6, width: frame.width, height: SideDock.plusHeight - 6)
+    /// `body` is the tab's visible area; the panel adds the flares above and below it.
+    func place(body: NSRect, animated: Bool) {
+        let f = DockShapeView.flare
+        let frame = NSRect(x: body.minX, y: body.minY - f, width: body.width, height: body.height + 2 * f)
+        let layoutPlus = { self.plus.frame = NSRect(x: 0, y: f + 4, width: frame.width, height: SideDock.plusHeight - 8) }
+        layoutPlus()
         if animated && panel.isVisible {
             NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; panel.animator().setFrame(frame, display: true) }
         } else { panel.setFrame(frame, display: true) }
-        plus.frame = NSRect(x: 0, y: 6, width: frame.width, height: SideDock.plusHeight - 6)
+        layoutPlus()
+        shape.needsDisplay = true
         panel.orderFrontRegardless()
     }
     func hide() { panel.orderOut(nil) }
@@ -228,7 +249,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
 
     var name: String { data["name"] as? String ?? id }
     var role: String { data["role"] as? String ?? "" }
-    var aliases: [String] { [id] + ((data["aliases"] as? [String]) ?? []) }
+    var agentName = ""      // the agent file name in ~/.claude/agents (slug of the mascot name)
+    var aliases: [String] { [id, agentName] + ((data["aliases"] as? [String]) ?? []) }
 
     init(id: String, data: [String: Any], origin: NSPoint, resources: URL) {
         self.id = id
@@ -345,6 +367,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
         let stItem = NSMenuItem(title: "Estado", action: nil, keyEquivalent: "")
         stItem.submenu = stateMenu
         m.addItem(stItem)
+        m.addItem(item("Editar mascote e agente…", #selector(editAction)))
         m.addItem(item("Pular", #selector(pokeAction)))
         m.addItem(item("Esconder", #selector(hideAction)))
         m.addItem(.separator())
@@ -360,6 +383,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
         return i
     }
     @objc func pokeAction() { js("poke()") }
+    @objc func editAction() { app?.openEditor(mode: "edit", id: id) }
     @objc func hideAction() { hide(); app?.restack(); app?.rebuildMenu() }
     @objc func toggleSleep() { setState(state == "dormindo" ? "acordado" : "dormindo") }
     @objc func pickState(_ sender: NSMenuItem) { if let s = sender.representedObject as? String { setState(s) } }
@@ -387,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             status.button?.title = "◉"
         }
-        dock.onPlus = { [weak self] in self?.openAtelie() }
+        dock.onPlus = { [weak self] in self?.openEditor(mode: "new", id: nil) }
         loadCrew()
         lookTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 24.0, repeats: true) { [weak self] _ in self?.trackMouse() }
         lifeTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.life() }
@@ -397,14 +421,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: crew
 
     func loadCrew() {
-        mascots.forEach { $0.panel.orderOut(nil) }
+        let previous = Dictionary(uniqueKeysWithValues: mascots.map { ($0.id, $0.state) })
+        mascots.forEach { $0.label.hide(); $0.panel.orderOut(nil) }
         mascots = []
         let crew = Config.load()
+        let agentNames = AgentSync.sync(crew)
         for (i, entry) in crew.enumerated() {
             var origin = layoutOrigin(i, of: crew.count, layout: Settings.layout == "livre" ? "fileira-dir" : Settings.layout)
             if Settings.layout == "livre", let s = UserDefaults.standard.string(forKey: "pos.\(entry.id)") { origin = NSPointFromString(s) }
             let m = Mascot(id: entry.id, data: entry.data, origin: origin, resources: resources)
             m.app = self
+            m.agentName = agentNames[entry.id] ?? ""
+            if let st = previous[entry.id] { m.setState(st) }
             if !UserDefaults.standard.bool(forKey: "hidden.\(entry.id)") { m.panel.orderFrontRegardless() }
             mascots.append(m)
         }
@@ -413,6 +441,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keepOnScreen()
         applyLayout(animated: false)
         rebuildMenu()
+    }
+
+    // MARK: create / edit agents
+
+    var editor: EditorWindow?
+
+    @objc func newAgent() { openEditor(mode: "new", id: nil) }
+
+    func openEditor(mode: String, id: String?) {
+        if let e = editor { e.show(); return }
+        let e = EditorWindow(mode: mode, id: id, app: self)
+        e.onClose = { [weak self] in self?.editor = nil }
+        editor = e
+        e.show()
+    }
+
+    func crewEntry(_ id: String) -> [String: Any]? { Config.readJSON(Config.file)?[id] }
+
+    func takenNames(except id: String?) -> [String] {
+        (Config.readJSON(Config.file) ?? [:]).compactMap { k, v in k == id ? nil : v["name"] as? String }
+    }
+
+    /// Saves editor fields into crew.json, regenerates agent files, and refreshes the mascots. Returns an error message or nil.
+    func saveAgent(mode: String, id: String?, fields: [String: Any]) -> String? {
+        var crew = Config.readJSON(Config.file) ?? [:]
+        let name = (fields["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return "Dê um nome ao agente." }
+        let clash = crew.contains { k, v in k != id && ((v["name"] as? String)?.lowercased() == name.lowercased() || AgentSync.slug(v["name"] as? String ?? "") == AgentSync.slug(name)) }
+        if clash { return "Já existe um agente com esse nome." }
+
+        let keys = ["name", "does", "role", "model", "body", "eyes", "visor", "color", "lens"]
+        let newId: String
+        if mode == "edit", let id, var entry = crew[id] {
+            for k in keys where fields[k] != nil {
+                if k == "role" && entry["file"] != nil { continue }      // team roles come from the repo
+                entry[k] = fields[k]
+            }
+            crew[id] = entry
+            newId = id
+        } else {
+            newId = "meu-" + String(Int(Date().timeIntervalSince1970), radix: 36)
+            var entry: [String: Any] = [:]
+            for k in keys { entry[k] = fields[k] ?? "" }
+            if (entry["role"] as? String ?? "").isEmpty { entry["role"] = "Meu agente" }
+            crew[newId] = entry
+        }
+        guard writeCrew(crew) else { return "Não foi possível salvar o crew.json." }
+        loadCrew()
+        if let m = mascots.first(where: { $0.id == newId }) {
+            m.show()
+            restack()
+            m.setState("concluido")
+        }
+        return nil
+    }
+
+    func deleteAgent(_ id: String) {
+        var crew = Config.readJSON(Config.file) ?? [:]
+        guard crew[id]?["file"] == nil else { return }    // team agents can be hidden, not deleted
+        crew.removeValue(forKey: id)
+        UserDefaults.standard.removeObject(forKey: "pos.\(id)")
+        UserDefaults.standard.removeObject(forKey: "hidden.\(id)")
+        _ = writeCrew(crew)
+        loadCrew()
+    }
+
+    func writeCrew(_ crew: [String: [String: Any]]) -> Bool {
+        guard let data = try? JSONSerialization.data(withJSONObject: crew, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return false }
+        return (try? data.write(to: Config.file, options: .atomic)) != nil
     }
 
     // MARK: layout
@@ -453,13 +550,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !shown.isEmpty else { dock.hide(); return }
         let v = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let w = panelSize.width, h = panelSize.height
-        let slot = h * 0.8, pad: CGFloat = 6, dockW = w + 4
+        let slot = h * 0.8, pad: CGFloat = 8, dockW = w + 12
         let total = pad + CGFloat(shown.count) * slot + SideDock.plusHeight
-        let dockFrame = NSRect(x: v.maxX - dockW - 10, y: v.midY - total / 2, width: dockW, height: total)
-        dock.place(dockFrame, animated: animated)
+        let dockFrame = NSRect(x: v.maxX - dockW, y: v.midY - total / 2, width: dockW, height: total)
+        dock.place(body: dockFrame, animated: animated)
         for (i, m) in shown.enumerated() {
             let centerY = dockFrame.maxY - pad - slot * (CGFloat(i) + 0.5)
-            let f = NSRect(x: dockFrame.midX - w / 2, y: centerY - h * 0.52, width: w, height: h)
+            let f = NSRect(x: dockFrame.midX - w / 2 + 2, y: centerY - h * 0.52, width: w, height: h)
             if animated { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; m.panel.animator().setFrame(f, display: true) } }
             else { m.panel.setFrame(f, display: true) }
             m.panel.orderFrontRegardless()      // above the dock
@@ -615,7 +712,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Pôr todos para dormir", #selector(sleepAll))
         add(menu, demoTimer == nil ? "Ver demonstração dos estados" : "Parar demonstração", #selector(toggleDemo))
         menu.addItem(.separator())
-        add(menu, "Abrir o Orb Crew…", #selector(openAtelie))
+        add(menu, "Novo mascote e agente…", #selector(newAgent), key: "n")
+        add(menu, "Abrir o Orb Crew na web…", #selector(openAtelie))
         add(menu, "Editar configuração…", #selector(openConfig))
         add(menu, "Recarregar configuração", #selector(reload), key: "r")
         menu.addItem(.separator())
