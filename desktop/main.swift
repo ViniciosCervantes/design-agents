@@ -34,6 +34,7 @@ let layouts: [(String, String)] = [
 let dockEdges: [(String, String)] = [("dir", "Direita"), ("esq", "Esquerda"), ("topo", "Topo"), ("base", "Embaixo"), ("livre", "Flutuando")]
 let dockSnaps: [(String, String)] = [("manter", "Grudar onde soltei"), ("centro", "Grudar e centralizar"), ("inicio", "Grudar no começo (topo ou esquerda)"), ("fim", "Grudar no fim (embaixo ou direita)"), ("nunca", "Nunca grudar, sempre flutuar")]
 let dockStyles: [(String, String)] = [("aba", "Aba colada na borda"), ("pilula", "Pílula escura"), ("vidro", "Vidro translúcido"), ("minimo", "Mínimo (só os mascotes)")]
+let clickActions: [(String, String)] = [("claude", "Abre uma conversa no app Claude"), ("terminal", "Abre o agente no Terminal"), ("cutucar", "Só cutuca o mascote")]
 let sleepOptions: [(String, Double)] = [("1 minuto", 60), ("2 minutos", 120), ("5 minutos", 300), ("15 minutos", 900), ("Nunca", 0)]
 
 // MARK: - Window layers
@@ -88,6 +89,12 @@ enum Settings {
     static var dockOrder: [String] {
         get { d.stringArray(forKey: "dock.order") ?? [] }
         set { d.set(newValue, forKey: "dock.order") }
+    }
+    /// What a click on a mascot does: "claude" opens a Claude Code session calling its agent,
+    /// "terminal" runs `claude --agent <name>` in Terminal, "cutucar" only pokes it.
+    static var clickAction: String {
+        get { d.string(forKey: "click.action") ?? "claude" }
+        set { d.set(newValue, forKey: "click.action") }
     }
     static var dockStyle: String {
         get { d.string(forKey: "dock.style") ?? "aba" }
@@ -475,7 +482,11 @@ final class Mascot: NSObject, WKNavigationDelegate {
         if state == "dormindo" { setState("acordado") }
         js("poke()")
         label.show(labelText, under: panel.frame, for: hovering ? nil : 2.2)
+        if Settings.clickAction != "cutucar" { app?.openChat(with: self, in: Settings.clickAction) }
     }
+
+    /// The name Claude Code knows this agent by (its ~/.claude/agents file).
+    var callName: String { agentName.isEmpty ? AgentSync.slug(name) : agentName }
 
     func applyScale(_ s: CGFloat) {
         let size = NSSize(width: baseSize.width * s, height: baseSize.height * s)
@@ -505,6 +516,9 @@ final class Mascot: NSObject, WKNavigationDelegate {
         st.isEnabled = false
         m.addItem(st)
         m.addItem(.separator())
+        m.addItem(item("Conversar com \(name) no Claude", #selector(chatInClaude)))
+        m.addItem(item("Abrir \(name) no Terminal", #selector(chatInTerminal)))
+        m.addItem(.separator())
         m.addItem(item(state == "dormindo" ? "Acordar" : "Pôr para dormir", #selector(toggleSleep)))
         let stateMenu = NSMenu()
         for s in states {
@@ -533,6 +547,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
         return i
     }
     @objc func pokeAction() { js("poke()") }
+    @objc func chatInClaude() { app?.openChat(with: self, in: "claude") }
+    @objc func chatInTerminal() { app?.openChat(with: self, in: "terminal") }
     @objc func editAction() { app?.openEditor(mode: "edit", id: id) }
     @objc func hideAction() { hide(); app?.restack(); app?.rebuildMenu() }
     @objc func toggleSleep() { setState(state == "dormindo" ? "acordado" : "dormindo") }
@@ -892,6 +908,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyDock(animated: true)
     }
 
+    // MARK: talking to an agent
+
+    /// "claude": a new Claude Code session in the Claude app with "@agent " already typed (not sent).
+    /// "terminal": Terminal runs `claude --agent <agent>`, so the whole session is that agent.
+    func openChat(with m: Mascot, in target: String) {
+        let agent = m.callName
+        guard !agent.isEmpty else { return }
+        if target == "terminal" {
+            let script = FileManager.default.temporaryDirectory.appendingPathComponent("orbcrew-\(agent).command")
+            let body = "#!/bin/zsh -l\ncd ~\nexec claude --agent \(agent)\n"
+            do {
+                try body.write(to: script, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+                NSWorkspace.shared.open(script)
+            } catch { NSSound.beep() }
+            return
+        }
+        var c = URLComponents()
+        c.scheme = "claude"
+        c.host = "code"
+        c.path = "/new"
+        c.queryItems = [URLQueryItem(name: "q", value: "@\(agent) "), URLQueryItem(name: "prompt", value: "@\(agent) "), URLQueryItem(name: "source", value: "orbcrew")]
+        if let url = c.url, NSWorkspace.shared.open(url) { return }
+        NSSound.beep()
+    }
+
+    func clickMenuItem() -> NSMenuItem {
+        let sub = NSMenu()
+        for (key, label) in clickActions {
+            let it = NSMenuItem(title: label, action: #selector(pickClick(_:)), keyEquivalent: "")
+            it.target = self
+            it.representedObject = key
+            it.state = Settings.clickAction == key ? .on : .off
+            sub.addItem(it)
+        }
+        let item = NSMenuItem(title: "Ao clicar no mascote", action: nil, keyEquivalent: "")
+        item.submenu = sub
+        return item
+    }
+    @objc func pickClick(_ sender: NSMenuItem) {
+        guard let k = sender.representedObject as? String else { return }
+        Settings.clickAction = k
+        rebuildMenu()
+    }
+
     // MARK: dock menu
 
     func dockMenu() -> NSMenu {
@@ -1117,6 +1178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(sizeMenuItem())
         menu.addItem(layoutMenuItem())
         menu.addItem(dockMenuItem())
+        menu.addItem(clickMenuItem())
         let sleep = NSMenu()
         for (label, secs) in sleepOptions {
             let it = NSMenuItem(title: label, action: #selector(pickSleep(_:)), keyEquivalent: "")
