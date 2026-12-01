@@ -47,7 +47,27 @@ enum Settings {
         get { d.object(forKey: "sleepAfter") == nil ? 120 : d.double(forKey: "sleepAfter") }
         set { d.set(newValue, forKey: "sleepAfter") }
     }
+    /// Dock: which screen edge, where along it (0 = top/left … 1 = bottom/right), which display, and the mascots' order.
+    static var dockEdge: String {
+        get { d.string(forKey: "dockEdge") ?? "direita" }
+        set { d.set(newValue, forKey: "dockEdge") }
+    }
+    static var dockOffset: CGFloat {
+        get { d.object(forKey: "dockOffset") == nil ? 0.5 : CGFloat(d.double(forKey: "dockOffset")) }
+        set { d.set(Double(min(max(newValue, 0), 1)), forKey: "dockOffset") }
+    }
+    static var dockScreen: Int {
+        get { d.integer(forKey: "dockScreen") }
+        set { d.set(newValue, forKey: "dockScreen") }
+    }
+    static var dockOrder: [String] {
+        get { d.stringArray(forKey: "dockOrder") ?? [] }
+        set { d.set(newValue, forKey: "dockOrder") }
+    }
 }
+
+let dockEdges: [(String, String)] = [("direita", "Direita"), ("esquerda", "Esquerda"), ("baixo", "Embaixo"), ("topo", "Em cima")]
+func screenID(_ s: NSScreen) -> Int { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.intValue ?? 0 }
 
 // MARK: - Config
 
@@ -165,38 +185,69 @@ final class NameLabel {
     func hide() { hideTimer?.invalidate(); panel.orderOut(nil) }
 }
 
-// MARK: - Side dock: a dark tab glued to the right edge of the screen (concave flares top and bottom), with a + button
+// MARK: - Side dock: a dark tab glued to a screen edge (concave flares at both ends), with a + button.
+// Drag the tab to move it along the edge or to another edge; it snaps to the nearest edge on release.
 
 final class DockShapeView: NSView {
     static let flare: CGFloat = 16
-    override var isFlipped: Bool { false }
+    var edge = "direita"
+    var onDrag: ((CGFloat, CGFloat) -> Void)?
+    var onDrop: (() -> Void)?
+    var vertical: Bool { edge == "direita" || edge == "esquerda" }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func draw(_ dirtyRect: NSRect) {
-        let W = bounds.width, f = DockShapeView.flare, top = bounds.height - f, bottom = f
-        let r = min(W / 2, 24)
+        // Drawn for the right edge (T across, L along), then mapped onto the actual edge.
+        let T = vertical ? bounds.width : bounds.height, L = vertical ? bounds.height : bounds.width
+        let f = DockShapeView.flare, top = L - f, bottom = f, r = min(T / 2, 24)
         let p = NSBezierPath()
-        p.move(to: NSPoint(x: W, y: bounds.height))
-        p.curve(to: NSPoint(x: W - f, y: top), controlPoint1: NSPoint(x: W, y: top + f * 0.45), controlPoint2: NSPoint(x: W - f * 0.45, y: top))
+        p.move(to: NSPoint(x: T, y: L))
+        p.curve(to: NSPoint(x: T - f, y: top), controlPoint1: NSPoint(x: T, y: top + f * 0.45), controlPoint2: NSPoint(x: T - f * 0.45, y: top))
         p.line(to: NSPoint(x: r, y: top))
         p.curve(to: NSPoint(x: 0, y: top - r), controlPoint1: NSPoint(x: r * 0.45, y: top), controlPoint2: NSPoint(x: 0, y: top - r * 0.55))
         p.line(to: NSPoint(x: 0, y: bottom + r))
         p.curve(to: NSPoint(x: r, y: bottom), controlPoint1: NSPoint(x: 0, y: bottom + r * 0.55), controlPoint2: NSPoint(x: r * 0.45, y: bottom))
-        p.line(to: NSPoint(x: W - f, y: bottom))
-        p.curve(to: NSPoint(x: W, y: 0), controlPoint1: NSPoint(x: W - f * 0.45, y: bottom), controlPoint2: NSPoint(x: W, y: bottom - f * 0.45))
+        p.line(to: NSPoint(x: T - f, y: bottom))
+        p.curve(to: NSPoint(x: T, y: 0), controlPoint1: NSPoint(x: T - f * 0.45, y: bottom), controlPoint2: NSPoint(x: T, y: bottom - f * 0.45))
         p.close()
+        let t = NSAffineTransform()
+        switch edge {
+        case "esquerda": t.transformStruct = NSAffineTransformStruct(m11: -1, m12: 0, m21: 0, m22: 1, tX: T, tY: 0)
+        case "topo": t.transformStruct = NSAffineTransformStruct(m11: 0, m12: 1, m21: 1, m22: 0, tX: 0, tY: 0)
+        case "baixo": t.transformStruct = NSAffineTransformStruct(m11: 0, m12: -1, m21: 1, m22: 0, tX: 0, tY: T)
+        default: break
+        }
+        p.transform(using: t as AffineTransform)
         NSColor(calibratedRed: 0.067, green: 0.067, blue: 0.075, alpha: 0.97).setFill()
         p.fill()
         NSColor(white: 1, alpha: 0.07).setStroke()
         p.lineWidth = 1
         p.stroke()
     }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        var last = NSEvent.mouseLocation, dragged = false
+        let start = last
+        while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if e.type == .leftMouseUp { break }
+            let now = NSEvent.mouseLocation
+            if !dragged && hypot(now.x - start.x, now.y - start.y) > 3 { dragged = true; NSCursor.closedHand.push() }
+            if dragged { onDrag?(now.x - last.x, now.y - last.y) }
+            last = now
+        }
+        if dragged { NSCursor.pop(); onDrop?() }
+    }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
 }
 
 final class SideDock {
     let panel: NSPanel
-    private let shape = DockShapeView()
+    let shape = DockShapeView()
     private let plus = NSButton()
     var onPlus: (() -> Void)?
-    static let plusHeight: CGFloat = 40
+    static let plusLength: CGFloat = 40
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -216,17 +267,23 @@ final class SideDock {
         panel.contentView = shape
     }
 
-    /// `body` is the tab's visible area; the panel adds the flares above and below it.
-    func place(body: NSRect, animated: Bool) {
-        let f = DockShapeView.flare
-        let frame = NSRect(x: body.minX, y: body.minY - f, width: body.width, height: body.height + 2 * f)
-        let layoutPlus = { self.plus.frame = NSRect(x: 0, y: f + 4, width: frame.width, height: SideDock.plusHeight - 8) }
+    /// `body` is the tab's visible area; the panel adds the flares at both ends along the edge.
+    func place(body: NSRect, edge: String, animated: Bool) {
+        let f = DockShapeView.flare, vertical = edge == "direita" || edge == "esquerda"
+        let frame = vertical ? body.insetBy(dx: 0, dy: -f) : body.insetBy(dx: -f, dy: 0)
+        shape.edge = edge
+        let layoutPlus = {
+            let k = SideDock.plusLength - 8
+            self.plus.frame = vertical ? NSRect(x: 0, y: f + 4, width: frame.width, height: k)
+                                       : NSRect(x: frame.width - f - SideDock.plusLength + 4, y: 0, width: k, height: frame.height)
+        }
         layoutPlus()
         if animated && panel.isVisible {
             NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; panel.animator().setFrame(frame, display: true) }
         } else { panel.setFrame(frame, display: true) }
         layoutPlus()
         shape.needsDisplay = true
+        shape.window?.invalidateCursorRects(for: shape)
         panel.orderFrontRegardless()
     }
     func hide() { panel.orderOut(nil) }
@@ -283,7 +340,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
         panel.contentView = root
 
         grab.onClick = { [weak self] in self?.clicked() }
-        grab.onMoved = { [weak self] in self?.label.hide(); self?.savePosition(); self?.app?.userDragged() }
+        grab.onMoved = { [weak self] in guard let self else { return }; self.label.hide(); self.savePosition(); self.app?.mascotDropped(self) }
         grab.onHover = { [weak self] on in self?.hover(on) }
         grab.contextMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
 
@@ -412,6 +469,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status.button?.title = "◉"
         }
         dock.onPlus = { [weak self] in self?.openEditor(mode: "new", id: nil) }
+        dock.shape.onDrag = { [weak self] dx, dy in self?.dockDragged(dx: dx, dy: dy) }
+        dock.shape.onDrop = { [weak self] in self?.dockDropped() }
         loadCrew()
         lookTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 24.0, repeats: true) { [weak self] _ in self?.trackMouse() }
         lifeTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.life() }
@@ -544,24 +603,119 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSPoint(x: min(max(p.x, v.minX), v.maxX - size.width), y: min(max(p.y, v.minY), v.maxY - size.height))
     }
 
-    /// Dock: visible mascots stacked in a pill on the right edge, vertically centered.
+    // MARK: dock
+
+    var dockVertical: Bool { Settings.dockEdge == "direita" || Settings.dockEdge == "esquerda" }
+    func dockScreen() -> NSScreen { NSScreen.screens.first { screenID($0) == Settings.dockScreen } ?? NSScreen.main ?? NSScreen.screens[0] }
+
+    /// Visible mascots in the order the user arranged them.
+    func dockedMascots() -> [Mascot] {
+        let order = Settings.dockOrder
+        return mascots.filter { $0.isShown }.enumerated().sorted { a, b in
+            let ia = order.firstIndex(of: a.element.id) ?? (1000 + a.offset), ib = order.firstIndex(of: b.element.id) ?? (1000 + b.offset)
+            return ia < ib
+        }.map { $0.element }
+    }
+
+    func dockMetrics(count n: Int) -> (slot: CGFloat, thick: CGFloat, length: CGFloat, pad: CGFloat) {
+        let w = panelSize.width, h = panelSize.height, pad: CGFloat = 8
+        let slot = (dockVertical ? h : w) * 0.8
+        return (slot, (dockVertical ? w : h) + 12, pad + CGFloat(n) * slot + SideDock.plusLength, pad)
+    }
+
     func applyDock(animated: Bool) {
-        let shown = mascots.filter { $0.isShown }
+        let shown = dockedMascots()
         guard !shown.isEmpty else { dock.hide(); return }
-        let v = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let v = dockScreen().visibleFrame, edge = Settings.dockEdge, off = Settings.dockOffset
         let w = panelSize.width, h = panelSize.height
-        let slot = h * 0.8, pad: CGFloat = 8, dockW = w + 12
-        let total = pad + CGFloat(shown.count) * slot + SideDock.plusHeight
-        let dockFrame = NSRect(x: v.maxX - dockW, y: v.midY - total / 2, width: dockW, height: total)
-        dock.place(body: dockFrame, animated: animated)
+        let (slot, thick, L, pad) = dockMetrics(count: shown.count)
+        let body: NSRect
+        switch edge {
+        case "esquerda": body = NSRect(x: v.minX, y: v.maxY - L - (v.height - L) * off, width: thick, height: L)
+        case "topo": body = NSRect(x: v.minX + (v.width - L) * off, y: v.maxY - thick, width: L, height: thick)
+        case "baixo": body = NSRect(x: v.minX + (v.width - L) * off, y: v.minY, width: L, height: thick)
+        default: body = NSRect(x: v.maxX - thick, y: v.maxY - L - (v.height - L) * off, width: thick, height: L)
+        }
+        dock.place(body: body, edge: edge, animated: animated)
         for (i, m) in shown.enumerated() {
-            let centerY = dockFrame.maxY - pad - slot * (CGFloat(i) + 0.5)
-            let f = NSRect(x: dockFrame.midX - w / 2 + 2, y: centerY - h * 0.52, width: w, height: h)
+            let f: NSRect
+            if dockVertical {
+                let cy = body.maxY - pad - slot * (CGFloat(i) + 0.5)
+                f = NSRect(x: body.midX - w / 2 + (edge == "direita" ? 2 : -2), y: cy - h * 0.52, width: w, height: h)
+            } else {
+                let cx = body.minX + pad + slot * (CGFloat(i) + 0.5)
+                f = NSRect(x: cx - w / 2, y: body.midY - h * 0.52 + (edge == "baixo" ? 2 : -2), width: w, height: h)
+            }
             if animated { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; m.panel.animator().setFrame(f, display: true) } }
             else { m.panel.setFrame(f, display: true) }
             m.panel.orderFrontRegardless()      // above the dock
             m.savePosition()
         }
+    }
+
+    /// Dragging the dock moves it and its mascots together.
+    func dockDragged(dx: CGFloat, dy: CGFloat) {
+        let move = { (p: NSPanel) in p.setFrameOrigin(NSPoint(x: p.frame.minX + dx, y: p.frame.minY + dy)) }
+        move(dock.panel)
+        dockedMascots().forEach { move($0.panel) }
+    }
+
+    /// On release: snap to the nearest edge of the screen it was dropped on and remember where along it.
+    func dockDropped() {
+        let c = NSPoint(x: dock.panel.frame.midX, y: dock.panel.frame.midY)
+        let screen = NSScreen.screens.first { $0.frame.contains(c) } ?? dockScreen()
+        let v = screen.visibleFrame
+        let d = [("direita", v.maxX - c.x), ("esquerda", c.x - v.minX), ("topo", v.maxY - c.y), ("baixo", c.y - v.minY)]
+        Settings.dockEdge = d.min { $0.1 < $1.1 }!.0
+        Settings.dockScreen = screenID(screen)
+        let L = dockMetrics(count: dockedMascots().count).length
+        Settings.dockOffset = dockVertical ? (v.maxY - c.y - L / 2) / max(1, v.height - L) : (c.x - L / 2 - v.minX) / max(1, v.width - L)
+        applyDock(animated: true)
+        rebuildMenu()
+    }
+
+    /// A mascot dropped back onto the dock changes places; dropped elsewhere, the crew goes free.
+    func mascotDropped(_ m: Mascot) {
+        guard Settings.layout == "dock" else { userDragged(); return }
+        let c = NSPoint(x: m.panel.frame.midX, y: m.panel.frame.midY)
+        guard dock.panel.frame.insetBy(dx: -40, dy: -40).contains(c) else { userDragged(); return }
+        let others = dockedMascots().filter { $0 !== m }
+        let along = { (p: NSPanel) -> CGFloat in self.dockVertical ? -p.frame.midY : p.frame.midX }   // top→bottom or left→right
+        var order = others.sorted { along($0.panel) < along($1.panel) }
+        let idx = order.firstIndex { along($0.panel) > along(m.panel) } ?? order.count
+        order.insert(m, at: idx)
+        Settings.dockOrder = order.map { $0.id } + mascots.filter { !$0.isShown }.map { $0.id }
+        applyDock(animated: true)
+    }
+
+    @objc func pickDockEdge(_ sender: NSMenuItem) {
+        guard let edge = sender.representedObject as? String else { return }
+        Settings.dockEdge = edge
+        Settings.layout = "dock"
+        applyLayout()
+        rebuildMenu()
+    }
+    @objc func centerDock() { Settings.dockOffset = 0.5; Settings.layout = "dock"; applyLayout(); rebuildMenu() }
+
+    func dockMenuItem() -> NSMenuItem {
+        let sub = NSMenu()
+        for (key, label) in dockEdges {
+            let it = NSMenuItem(title: label, action: #selector(pickDockEdge(_:)), keyEquivalent: "")
+            it.target = self
+            it.representedObject = key
+            it.state = Settings.layout == "dock" && Settings.dockEdge == key ? .on : .off
+            sub.addItem(it)
+        }
+        sub.addItem(.separator())
+        let c = NSMenuItem(title: "Centralizar no lado", action: #selector(centerDock), keyEquivalent: "")
+        c.target = self
+        sub.addItem(c)
+        let hint = NSMenuItem(title: "Dica: arraste o dock para qualquer borda", action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        sub.addItem(hint)
+        let item = NSMenuItem(title: "Dock", action: nil, keyEquivalent: "")
+        item.submenu = sub
+        return item
     }
 
     func applyLayout(animated: Bool = true) {
@@ -694,6 +848,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(sizeMenuItem())
         menu.addItem(layoutMenuItem())
+        menu.addItem(dockMenuItem())
         let sleep = NSMenu()
         for (label, secs) in sleepOptions {
             let it = NSMenuItem(title: label, action: #selector(pickSleep(_:)), keyEquivalent: "")
