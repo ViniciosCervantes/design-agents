@@ -45,7 +45,7 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
   Requires Xcode command-line tools (macOS 13+). To apply your own crew, paste the JSON from *Ateliê* into **Edit configuration…** (menu bar) and choose **Reload**. The user copy lives at `~/Library/Application Support/OrbCrew/crew.json`; `desktop/crew.json` holds the defaults.
 
-  **Menu bar options:** size (small, medium, large, huge), layout (bottom row right/left, top row, right/left column, corner arc, corner group, or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
+  **Menu bar options:** size (miniature, extra small, small, medium, large, huge; names show in a native label on hover or click, so they stay readable at every size), layout (bottom row right/left, top row, right/left column, corner arc, corner group, or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
 
   **States** show what each agent is doing:
 
