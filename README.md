@@ -30,13 +30,13 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
 | Agent | Mascot | Shape · eyes |
 |---|---|---|
-| Product Design Lead | **Norte** | Drop · happy |
-| UX Research & Interaction | **Trilha** | Cloud · curious |
-| UI & Design Systems | **Traço** | Flower · sparkle |
-| Design Engineer | **Forja** | Diamond · focused |
-| Design Reviewer | **Lupa** | Triangle · alert |
+| Product Design Lead | **Maestro** | White drop · happy |
+| UX Research & Interaction | **Rota** | Cyan cloud · curious |
+| UI & Design Systems | **Forma** | Orange circle · curious |
+| Design Engineer | **Forja** | Blue diamond · focused |
+| Design Reviewer | **Lupa** | Green triangle · alert |
 
-- **Web — [`mascots/index.html`](mascots/index.html):** open in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors (with "Copy SVG for Figma"), *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
+- **Web — [`mascots/index.html`](mascots/index.html):** open in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors; changes stay pending until you click **Salvar** (or **Descartar alterações**), and "Copy SVG for Figma" exports a mascot, *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
 - **Desktop — [`desktop/`](desktop/):** a native macOS app that keeps the mascots floating above all windows. Drag to move, click to poke, right-click for options; the menu bar icon toggles each mascot. Eyes follow the cursor.
 
   ```bash

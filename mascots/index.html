@@ -115,6 +115,11 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
 .btn { font-weight: 500; font-size: 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--agent); color: var(--on-agent); border-color: transparent; }
+.savebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.savenote { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.savenote.pending { color: var(--agent); }
+.savenote.pending::before { content: "● "; }
+.btn:disabled { opacity: .55; cursor: default; }
 .toast { font-family: var(--mono); font-size: 12px; color: var(--agent); min-height: 1.3em; }
 textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 
@@ -169,6 +174,11 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
       <div class="prole" id="prole"></div>
     </div>
     <div class="controls">
+      <div class="savebar">
+        <button class="btn" id="saveBtn" type="button" disabled>Salvo ✓</button>
+        <button class="btn" id="discardBtn" type="button">Descartar alterações</button>
+        <span class="savenote" id="saveNote">Tudo salvo neste navegador</span>
+      </div>
       <div class="group">
         <label class="label" for="nome">Nome</label>
         <input type="text" id="nome" maxlength="14" autocomplete="off" spellcheck="false">
@@ -182,7 +192,7 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
       <div class="group"><span class="label">Cor do visor</span><div class="swatches" id="sw-lens"></div></div>
       <div class="group">
         <div class="actions">
-          <button class="btn primary" id="copySvg" type="button">Copiar SVG para o Figma</button>
+          <button class="btn" id="copySvg" type="button">Copiar SVG para o Figma</button>
           <button class="btn" id="random" type="button">Aleatório</button>
           <button class="btn" id="resetOne" type="button">Restaurar este</button>
         </div>
@@ -207,18 +217,18 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
     { id: 'lead', role: 'Product Design Lead', file: 'agents/01-product-design-lead.md', skills: 6,
       does: 'Define o problema, o escopo e o critério de sucesso, e coordena o time.',
       figma: 'Publica o briefing e monta o board do projeto.',
-      names: [['Norte', 'dá a direção ao time'], ['Bússola', 'orienta cada decisão'], ['Maestro', 'rege o time inteiro']],
-      look: { body: 'gota', eyes: 'feliz', visor: 'pilula', color: '#8B3FD9', lens: '#0B0B0D' } },
+      names: [['Maestro', 'rege o time inteiro'], ['Norte', 'dá a direção ao time'], ['Bússola', 'orienta cada decisão']],
+      look: { body: 'gota', eyes: 'feliz', visor: 'pilula', color: '#F2F2F2', lens: '#0B0B0D' } },
     { id: 'ux', role: 'UX Research & Interaction', file: 'agents/02-ux-research-interaction.md', skills: 8,
       does: 'Pesquisa a tarefa e desenha fluxos, estados e textos antes do visual.',
       figma: 'Desenha fluxos, jornadas e estados no FigJam.',
-      names: [['Trilha', 'mapeia os caminhos de quem usa'], ['Faro', 'fareja evidências e problemas'], ['Rota', 'desenha o fluxo de ponta a ponta']],
+      names: [['Rota', 'desenha o fluxo de ponta a ponta'], ['Trilha', 'mapeia os caminhos de quem usa'], ['Faro', 'fareja evidências e problemas']],
       look: { body: 'nuvem', eyes: 'curioso', visor: 'pilula', color: '#38B6D4', lens: '#0B0B0D' } },
     { id: 'ui', role: 'UI & Design Systems', file: 'agents/03-ui-design-systems.md', skills: 8,
       does: 'Transforma fluxos em telas, componentes e tokens consistentes.',
       figma: 'Cria telas, componentes e tokens no próprio Figma.',
-      names: [['Traço', 'cuida de cada detalhe visual'], ['Tinta', 'cor, tipografia e acabamento'], ['Forma', 'dá corpo ao fluxo']],
-      look: { body: 'flor', eyes: 'brilho', visor: 'pilula', color: '#E5197A', lens: '#0B0B0D' } },
+      names: [['Forma', 'dá corpo ao fluxo'], ['Traço', 'cuida de cada detalhe visual'], ['Tinta', 'cor, tipografia e acabamento']],
+      look: { body: 'circulo', eyes: 'curioso', visor: 'pilula', color: '#FF6A3D', lens: '#0B0B0D' } },
     { id: 'eng', role: 'Design Engineer', file: 'agents/04-design-engineer.md', skills: 8,
       does: 'Constrói a interface e verifica o comportamento no navegador.',
       figma: 'Implementa a partir do Figma e mapeia componentes no Code Connect.',
@@ -244,7 +254,23 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const a of AGENTS) if (s[a.id]) state[a.id] = { ...state[a.id], ...s[a.id] }; } catch (e) {}
   let stage = 'escuro';
   try { stage = localStorage.getItem(KEY + '.stage') || 'escuro'; } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  let dirty = false;
+  const save = () => { dirty = true; syncSave(); };   // edits are pending until Salvar
+  function saveNow() {
+    let ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { ok = false; }
+    dirty = !ok; syncSave();
+    return ok;
+  }
+  function syncSave() {
+    const b = document.getElementById('saveBtn'), n = document.getElementById('saveNote');
+    if (!b) return;
+    b.textContent = dirty ? 'Salvar' : 'Salvo ✓';
+    b.classList.toggle('primary', dirty);
+    b.disabled = !dirty;
+    n.textContent = dirty ? 'Alterações não salvas' : 'Tudo salvo neste navegador';
+    n.classList.toggle('pending', dirty);
+  }
   let current = 'lead';
 
   // ---------- color helpers
@@ -451,6 +477,7 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
     renderOpts('o-visor', VISORS, 'visor');
     renderSwatches('sw-color', COLORS, 'color', 'cor');
     renderSwatches('sw-lens', LENSES, 'lens', 'corVisor');
+    syncSave();
   }
 
   let pending = 0;
@@ -479,6 +506,17 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
   $('copyCfg').addEventListener('click', () => {
     const cfg = Object.fromEntries(AGENTS.map(a => [a.id, { role: a.role, file: a.file, ...state[a.id] }]));
     copyText(JSON.stringify(cfg, null, 2), 'Configuração do time copiada');
+  });
+
+  $('saveBtn').addEventListener('click', () => { toast(saveNow() ? 'Personagens salvos' : 'Não foi possível salvar neste navegador'); });
+  let discardArmed = false;
+  $('discardBtn').addEventListener('click', e => {
+    if (!dirty) { toast('Nada para descartar'); return; }
+    if (!discardArmed) { discardArmed = true; e.target.textContent = 'Clique de novo para descartar'; setTimeout(() => { discardArmed = false; e.target.textContent = 'Descartar alterações'; }, 2500); return; }
+    discardArmed = false; e.target.textContent = 'Descartar alterações';
+    state = Object.fromEntries(AGENTS.map(a => [a.id, fresh(a)]));
+    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const a of AGENTS) if (s[a.id]) state[a.id] = { ...state[a.id], ...s[a.id] }; } catch (err) {}
+    dirty = false; syncSave(); renderStudio(true); toast('Voltou para a última versão salva');
   });
 
   // ---------- routing
