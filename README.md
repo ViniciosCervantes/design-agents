@@ -47,6 +47,16 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
   **Menu bar options:** size (miniature, extra small, small, medium, large, huge; names show in a native label on hover or click, so they stay readable at every size), layout (bottom row right/left, top row, right/left column, corner arc, corner group, **side dock** — a pill on the right edge with a **+** that opens the web workspace — or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
 
+  **In the macOS Dock:** the app has its own Dock icon. Click it, or press ⌥⌘O anywhere, to show or hide the crew; right-click it for quick actions and **Open at login**.
+
+  **Side dock:** drag the dock by its tab to any display. Dropped near the left or right edge it glues to it (optionally the top and bottom edges too, where it turns horizontal); dropped anywhere else it floats. Drag a mascot within the dock to change the order; drop it outside to switch to free placement. The **Dock** menu (menu bar, the Dock icon, or right-click the dock's tab) sets:
+  - position: right, left, top, bottom, or floating;
+  - what happens when dropped near an edge: glue where dropped, glue and center, glue at the start or end, or never glue;
+  - which edges glue (left/right only, or all four) and the floating orientation;
+  - style: tab glued to the edge, dark pill, translucent glass, or minimal (mascots only).
+
+  Mascots stay fully active in the dock (eyes, states, clicks).
+
   **Mascot = agent.** The app keeps one Claude Code agent file per mascot in `~/.claude/agents/`, named after the mascot: *Maestro* becomes `maestro.md` with `name: maestro`, and the file tells the agent "your name is Maestro". Rename a mascot and the app rewrites its file and removes the old one, so the agent answers to the new name in the next session, and the mascot reacts when that agent runs. Team agents are generated from `~/design-agents/agents/` (or the copy bundled in the app); your own agents are generated from the editor. Generated files end with `<!-- orb-crew:<id> -->`; files without that marker are never touched.
 
   **Create or edit:** the **+** in the side dock (or **New mascot and agent…** in the menu bar, ⌘N) opens a native editor: look, name, what the agent should help with, role, and model. It shows the agent's Claude Code name live and blocks duplicate names. Right-click a mascot → **Edit mascot and agent…** to change or rename it; your own agents can be deleted there.
@@ -70,20 +80,23 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
   The app writes every mascot's current state to `~/Library/Application Support/OrbCrew/current.json`.
 
-  **Claude Code integration:** the app installs `orbcrew-hook.py` into `~/Library/Application Support/OrbCrew/`. Add it to `~/.claude/settings.json` so mascots react when agents run:
+  **Claude Code integration:** the app installs `orbcrew-hook.py` into `~/Library/Application Support/OrbCrew/`. Add it to `~/.claude/settings.json` so mascots react when their agents are used:
 
   ```json
   {
     "hooks": {
-      "PreToolUse":   [{ "matcher": "*", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
-      "PostToolUse":  [{ "matcher": "Task|Agent", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
-      "SubagentStop": [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
-      "Notification": [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }]
+      "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "PreToolUse":      [{ "matcher": "*", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "PostToolUse":     [{ "matcher": "*", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "SubagentStart":   [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "SubagentStop":    [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "Notification":    [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "Stop":            [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }]
     }
   }
   ```
 
-  The hook never blocks Claude Code and always exits 0. Starting an agent sets `pensando`. Tool calls inside a subagent set `trabalhando` when Claude Code reports the agent type. The agent returning sets `concluido`. A permission or input request sets `esperando` on busy mascots.
+  A mascot reacts when its agent runs as a subagent, is the session's agent (`claude --agent maestro`), or is called in a prompt: `@lupa` anywhere, or the name opening the message ("Maestro, …"). Calling it sets `pensando`; each tool call while it works sets `trabalhando`; a question to you or a notification sets `esperando`; the subagent returning or the turn ending sets `concluido`. The hook never blocks Claude Code and always exits 0.
 
   `desktop/mascot.html` duplicates the renderer from `mascots/index.html`; update both when changing shapes or eyes.
 

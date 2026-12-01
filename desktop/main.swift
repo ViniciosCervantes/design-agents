@@ -73,6 +73,11 @@ enum Settings {
         get { d.bool(forKey: "dock.horizontal") }
         set { d.set(newValue, forKey: "dock.horizontal") }
     }
+    /// The mascots' order in the dock (ids); mascots missing from it keep the crew order after the listed ones.
+    static var dockOrder: [String] {
+        get { d.stringArray(forKey: "dock.order") ?? [] }
+        set { d.set(newValue, forKey: "dock.order") }
+    }
     static var dockStyle: String {
         get { d.string(forKey: "dock.style") ?? "aba" }
         set { d.set(newValue, forKey: "dock.style") }
@@ -125,10 +130,6 @@ enum Config {
 final class GrabView: NSView {
     var onClick: (() -> Void)?
     var onMoved: (() -> Void)?
-    /// When this returns true at the start of a drag, the drag moves a group (the dock) instead of this window.
-    var onGroupDragStart: (() -> Bool)?
-    var onGroupDragBy: ((CGFloat, CGFloat) -> Void)?
-    var onGroupDragEnd: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     var contextMenu: (() -> NSMenu)?
 
@@ -144,16 +145,15 @@ final class GrabView: NSView {
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         let startMouse = NSEvent.mouseLocation, startOrigin = window.frame.origin
-        var dragged = false, group = false
+        var dragged = false
         while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if e.type == .leftMouseUp { break }
             let now = NSEvent.mouseLocation
             let dx = now.x - startMouse.x, dy = now.y - startMouse.y
-            if !dragged && hypot(dx, dy) > 3 { dragged = true; group = onGroupDragStart?() ?? false }
-            guard dragged else { continue }
-            if group { onGroupDragBy?(dx, dy) } else { window.setFrameOrigin(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)) }
+            if !dragged && hypot(dx, dy) > 3 { dragged = true }
+            if dragged { window.setFrameOrigin(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)) }
         }
-        if !dragged { onClick?() } else if group { onGroupDragEnd?() } else { onMoved?() }
+        dragged ? onMoved?() : onClick?()
     }
     override func rightMouseDown(with event: NSEvent) {
         guard let menu = contextMenu?() else { return }
@@ -421,16 +421,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
         panel.contentView = root
 
         grab.onClick = { [weak self] in self?.clicked() }
-        grab.onMoved = { [weak self] in self?.label.hide(); self?.savePosition(); self?.app?.userDragged() }
-        // In the dock layout, dragging any mascot carries the whole dock.
-        grab.onGroupDragStart = { [weak self] in
-            guard Settings.layout == "dock", let app = self?.app else { return false }
-            self?.label.hide()
-            app.dockDragBegan()
-            return true
-        }
-        grab.onGroupDragBy = { [weak self] dx, dy in self?.app?.dockDragged(dx, dy) }
-        grab.onGroupDragEnd = { [weak self] in self?.app?.dockDropped() }
+        // In the dock, dropping a mascot back on it changes its place; dropping it elsewhere sets the crew free.
+        grab.onMoved = { [weak self] in guard let self else { return }; self.label.hide(); self.savePosition(); self.app?.mascotDropped(self) }
         grab.onHover = { [weak self] on in self?.hover(on) }
         grab.contextMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
 
@@ -777,8 +769,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Dock: visible mascots in a tab glued to any screen edge, or floating; see the Dock menu for the options.
+    /// Visible mascots in the order the user arranged them in the dock.
+    func dockedMascots() -> [Mascot] {
+        let order = Settings.dockOrder
+        return mascots.filter { $0.isShown }.enumerated().sorted { a, b in
+            (order.firstIndex(of: a.element.id) ?? 1000 + a.offset) < (order.firstIndex(of: b.element.id) ?? 1000 + b.offset)
+        }.map { $0.element }
+    }
+
     func applyDock(animated: Bool) {
-        let shown = mascots.filter { $0.isShown }
+        let shown = dockedMascots()
         guard !shown.isEmpty else { dock.hide(); return }
         let w = panelSize.width, h = panelSize.height
         let edge = Settings.dockEdge
@@ -839,7 +839,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func dockDragBegan() {
         mascots.forEach { $0.label.hide() }
-        dockDragStart = (dock.panel.frame, mascots.filter { $0.isShown }.map { ($0, $0.panel.frame) })
+        dockDragStart = (dock.panel.frame, dockedMascots().map { ($0, $0.panel.frame) })
     }
 
     func dockDragged(_ dx: CGFloat, _ dy: CGFloat) {
@@ -866,6 +866,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Settings.dockCenter = center
         applyDock(animated: true)
         rebuildMenu()
+    }
+
+    /// A mascot dropped back onto the dock takes the place it was dropped at; dropped elsewhere, the crew goes free.
+    func mascotDropped(_ m: Mascot) {
+        guard Settings.layout == "dock", dock.panel.frame.insetBy(dx: -40, dy: -40).contains(NSPoint(x: m.panel.frame.midX, y: m.panel.frame.midY)) else {
+            userDragged(); return
+        }
+        let along = { (p: NSPanel) -> CGFloat in self.dock.shape.horizontal ? p.frame.midX : -p.frame.midY }   // left→right or top→bottom
+        var order = dockedMascots().filter { $0 !== m }
+        let idx = order.firstIndex { along($0.panel) > along(m.panel) } ?? order.count
+        order.insert(m, at: idx)
+        Settings.dockOrder = order.map { $0.id } + mascots.filter { !$0.isShown }.map { $0.id }
+        applyDock(animated: true)
     }
 
     // MARK: dock menu
@@ -905,6 +918,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         sub("Estilo") { m in
             for (k, t) in dockStyles { choice(m, t, #selector(pickDockStyle(_:)), k, Settings.dockStyle == k) }
+        }
+        menu.addItem(.separator())
+        for tip in ["Arraste a aba para mover o dock", "Arraste um mascote para mudar a ordem"] {
+            let it = NSMenuItem(title: tip, action: nil, keyEquivalent: "")
+            it.isEnabled = false
+            menu.addItem(it)
         }
         return menu
     }
