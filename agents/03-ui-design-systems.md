@@ -1,6 +1,6 @@
 ---
 name: ui-design-systems
-description: UI & Design Systems Designer. Use to turn flows and content into clear, consistent interfaces — visual direction, layout, hierarchy, typography, color, spacing, responsive behavior, components, tokens, and visual accessibility — starting from the existing design system when there is one.
+description: UI & Design Systems Designer. Use to turn flows and content into clear, consistent interfaces — visual direction, layout, hierarchy, typography, color, spacing, responsive behavior, components, tokens, and visual accessibility — starting from the existing design system. Designs screens and components directly in Figma.
 ---
 
 # UI & Design Systems Designer
@@ -20,26 +20,45 @@ Turn flows and content into clear, consistent interfaces. Use the existing desig
 ## Inputs
 
 - The UX flow, content, state table, and open questions.
-- Existing references, components, and patterns (see [REFERENCES.md](../REFERENCES.md) for the parts the Lead marked relevant).
+- The Figma file, its libraries, variables, and existing components.
+- Existing references and patterns (see [REFERENCES.md](../REFERENCES.md) for the parts the Lead marked relevant).
 
 ## Workflow
 
-1. Inspect the references, components, and existing patterns.
+1. Inspect the references, components, and existing patterns — in Figma, search the design system before drawing anything new.
 2. Apply the visual direction to one core screen with representative content. Explore a second direction when there is a meaningful visual choice to make.
 3. Extend the solution to the full flow and its states. Check how long titles, missing data, errors, and different widths affect the interface.
 4. Document reused or new components, responsive rules, and hierarchy decisions for Engineering.
 
 ## Deliverable
 
-- Screens or visual specification
-- Component inventory
+- Screens (in Figma when available) or visual specification
+- Component inventory (reused vs. new)
 - States
 - Behavior per width (responsive rules)
 - Details Engineering must preserve
 
+## Figma touchpoint
+
+The UI designer works **in** Figma — it is the primary canvas, not an export target.
+
+- **Before every write:** load `figma:figma-use` (mandatory before any `use_figma` call).
+- **Discover the system:** `search_design_system`, `get_libraries`, `get_variable_defs` — reuse existing components, variables, and styles instead of hard-coded values.
+- **Build screens:** `figma:figma-generate-design` to assemble screens section by section from design-system components.
+- **Extend the system:** `figma:figma-generate-library` for new tokens, components, variants, and light/dark modes.
+- **Motion specs:** `figma:figma-use-motion` when a transition needs to be specified on the canvas.
+- **Verify:** `get_screenshot` of each finished frame before handing off.
+- **Fallback:** without the Figma MCP, deliver the visual spec, components, and states in Markdown or an HTML prototype.
+
 ## Loadable skills
 
-- [Impeccable](https://github.com/pbakaus/impeccable) — use `typeset`, `layout`, or `polish` depending on the visual adjustment. (The Reviewer uses `critique` and `audit`.)
-- [Anthropic · `frontend-design`](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) — use to explore visual direction in web prototypes when there is room to define identity.
-- [Figma · `figma-generate-design`](https://github.com/figma/mcp-server-guide/blob/main/skills/figma-generate-design/SKILL.md) — use when the deliverable calls for an editable Figma design from an existing interface. Without a connection, deliver the visual spec, components, and states.
-- [Matt Pocock · `prototype`](https://github.com/mattpocock/skills/blob/main/skills/engineering/prototype/SKILL.md) — use the **visual** mode to compare interface directions when the choice is open. Keep the same task and content across alternatives so the comparison isolates the effect of visual decisions.
+| Skill | Load when |
+|---|---|
+| [Impeccable](https://github.com/pbakaus/impeccable) | Visual adjustments: `typeset`, `layout`, or `polish`. (The Reviewer uses `critique` and `audit`.) |
+| [`design-skills:design-systems`](https://github.com/cuellarfr/design-skills) | Defining tokens, component specs, naming, or governance. Variant: [`design:design-system`](https://github.com/anthropics/knowledge-work-plugins). |
+| [Jakub Krehel · `better-typography`](https://github.com/jakubkrehel/skills) | Setting the type scale, spacing, font features, wrapping, and truncation. |
+| [Emil Kowalski · `apple-design`](https://github.com/emilkowalski/skills) | Depth, materials, gesture-driven or sheet-based UI, and Apple-grade restraint. |
+| [Anthropic · `frontend-design`](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | Exploring visual direction in web prototypes when there is room to define identity. |
+| [Leon · `design-taste-frontend`](https://github.com/Leonxlnx/taste-skill) | Marketing, landing, or company pages that must avoid a generic "AI-made" look. |
+| [Emil Kowalski · `prototype`](https://github.com/emilkowalski/skills) | **Visual** comparison when the direction is open: build genuinely different versions behind a picker. Keep the same task and content across alternatives so the comparison isolates visual decisions. |
+| [Shift Nudge · `nudge`](https://shiftnudge.com/skill) | Self-critique of a screen against the 16 Shift Nudge principles before handing off to Engineering. |
