@@ -17,12 +17,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>LSUIElement</key><true/>
+  <key>LSUIElement</key><false/>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 swiftc -O -swift-version 5 main.swift Agents.swift Editor.swift -o "$APP/Contents/MacOS/OrbCrew" -framework Cocoa -framework WebKit
 cp mascot.html crew.json orbcrew-hook.py "$APP/Contents/Resources/"
+# Dock icon
+rm -rf build/AppIcon.iconset
+swift icon.swift build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 # editor.html shares the character renderer with mascot.html
 sed -n '/---------- color helpers/,/---------- desktop behaviour/p' mascot.html | sed '$d' > build/renderer.js
 awk 'FNR==NR { r = r $0 "\n"; next } /\/\*__RENDERER__\*\// { printf "%s", r; next } { print }' build/renderer.js editor.html > "$APP/Contents/Resources/editor.html"
