@@ -26,7 +26,7 @@ final class EditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         window.isMovableByWindowBackground = true
         window.backgroundColor = NSColor(calibratedRed: 0.086, green: 0.086, blue: 0.094, alpha: 1)
         window.appearance = NSAppearance(named: .darkAqua)
-        window.level = .floating
+        window.level = Layer.editor
         window.isReleasedWhenClosed = false
 
         let config = WKWebViewConfiguration()

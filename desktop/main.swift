@@ -36,6 +36,17 @@ let dockSnaps: [(String, String)] = [("manter", "Grudar onde soltei"), ("centro"
 let dockStyles: [(String, String)] = [("aba", "Aba colada na borda"), ("pilula", "Pílula escura"), ("vidro", "Vidro translúcido"), ("minimo", "Mínimo (só os mascotes)")]
 let sleepOptions: [(String, Double)] = [("1 minuto", 60), ("2 minutos", 120), ("5 minutos", 300), ("15 minutos", 900), ("Nunca", 0)]
 
+// MARK: - Window layers
+// Fixed levels so a click or an app switch can never reorder them: the dock's dark
+// background must stay under the mascots, the names over them, the editor over all.
+
+enum Layer {
+    static let dock = NSWindow.Level.floating
+    static let mascot = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+    static let label = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+    static let editor = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 3)
+}
+
 // MARK: - Settings
 
 enum Settings {
@@ -173,7 +184,7 @@ final class NameLabel {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = .floating
+        panel.level = Layer.label
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let bg = NSView()
@@ -325,7 +336,7 @@ final class SideDock {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = .floating
+        panel.level = Layer.dock
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         plus.isBordered = false
@@ -398,8 +409,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = .floating
-        panel.isFloatingPanel = true
+        panel.isFloatingPanel = true      // resets the level to .floating, so the layer is set after it
+        panel.level = Layer.mascot
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
