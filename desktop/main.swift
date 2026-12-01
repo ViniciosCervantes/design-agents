@@ -11,12 +11,13 @@ import Cocoa
 import WebKit
 
 let agentOrder = ["lead", "ux", "ui", "eng", "rev"]
-let baseSize = NSSize(width: 150, height: 176)
+let baseSize = NSSize(width: 150, height: 150)
 let ateliePage = "https://claude.ai/artifact/Nv8s3KK1y7bYPjmDRhuqbG#atelie"
 let states = ["dormindo", "acordado", "pensando", "trabalhando", "esperando", "concluido"]
 let stateLabels = ["dormindo": "Dormindo", "acordado": "Acordado", "pensando": "Pensando", "trabalhando": "Trabalhando", "esperando": "Esperando você", "concluido": "Concluído"]
 
-let sizes: [(String, CGFloat)] = [("Pequeno", 0.66), ("Médio", 1.0), ("Grande", 1.33), ("Enorme", 1.66)]
+// Miniatura is the floor: the shape stays ~36 pt wide, still an easy click target; names show in a native label.
+let sizes: [(String, CGFloat)] = [("Miniatura", 0.36), ("Extra pequeno", 0.5), ("Pequeno", 0.66), ("Médio", 1.0), ("Grande", 1.33), ("Enorme", 1.66)]
 let layouts: [(String, String)] = [
     ("fileira-dir", "Fileira embaixo, à direita"),
     ("fileira-esq", "Fileira embaixo, à esquerda"),
@@ -120,6 +121,49 @@ final class GrabView: NSView {
     }
 }
 
+// MARK: - Name label (native, so it stays readable at every mascot size)
+
+final class NameLabel {
+    let panel: NSPanel
+    private let text = NSTextField(labelWithString: "")
+    private var hideTimer: Timer?
+
+    init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 22), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        let bg = NSView()
+        bg.wantsLayer = true
+        bg.layer?.backgroundColor = NSColor(calibratedWhite: 0.08, alpha: 0.88).cgColor
+        bg.layer?.cornerRadius = 11
+        text.font = .systemFont(ofSize: 12, weight: .semibold)
+        text.textColor = .white
+        text.alignment = .center
+        bg.addSubview(text)
+        panel.contentView = bg
+    }
+
+    func show(_ title: String, under mascot: NSRect, for seconds: Double? = nil) {
+        text.stringValue = title
+        text.sizeToFit()
+        let size = NSSize(width: ceil(text.frame.width) + 20, height: 22)
+        text.frame = NSRect(x: 10, y: (size.height - text.frame.height) / 2, width: size.width - 20, height: text.frame.height)
+        let screen = NSScreen.screens.first { $0.frame.intersects(mascot) }?.visibleFrame ?? mascot
+        var origin = NSPoint(x: mascot.midX - size.width / 2, y: mascot.minY - size.height - 2)
+        if origin.y < screen.minY { origin.y = mascot.maxY + 2 }          // no room below: put it above
+        origin.x = min(max(origin.x, screen.minX + 4), screen.maxX - size.width - 4)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.orderFrontRegardless()
+        hideTimer?.invalidate()
+        if let seconds { hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.hide() } }
+    }
+    func hide() { hideTimer?.invalidate(); panel.orderOut(nil) }
+}
+
 // MARK: - One mascot
 
 final class Mascot: NSObject, WKNavigationDelegate {
@@ -131,6 +175,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
     weak var app: AppDelegate?
     private(set) var state = "dormindo"
     private(set) var stateSince = Date()
+    let label = NameLabel()
+    private var hovering = false
 
     var name: String { data["name"] as? String ?? id }
     var role: String { data["role"] as? String ?? "" }
@@ -167,8 +213,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
         panel.contentView = root
 
         grab.onClick = { [weak self] in self?.clicked() }
-        grab.onMoved = { [weak self] in self?.savePosition(); self?.app?.userDragged() }
-        grab.onHover = { [weak self] on in self?.js("showName(\(on))") }
+        grab.onMoved = { [weak self] in self?.label.hide(); self?.savePosition(); self?.app?.userDragged() }
+        grab.onHover = { [weak self] on in self?.hover(on) }
         grab.contextMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
 
         web.loadFileURL(resources.appendingPathComponent("mascot.html"), allowingReadAccessTo: resources)
@@ -193,13 +239,22 @@ final class Mascot: NSObject, WKNavigationDelegate {
         guard s != state else { return }
         state = s
         js("setState('\(s)')")
+        if label.panel.isVisible { label.show(labelText, under: panel.frame, for: hovering ? nil : 2.2) }
         app?.rebuildMenu()
         app?.writeSnapshot()
+    }
+
+    var labelText: String { "\(name) · \((stateLabels[state] ?? state).lowercased())" }
+
+    func hover(_ on: Bool) {
+        hovering = on
+        on ? label.show(labelText, under: panel.frame) : label.hide()
     }
 
     func clicked() {
         if state == "dormindo" { setState("acordado") }
         js("poke()")
+        label.show(labelText, under: panel.frame, for: hovering ? nil : 2.2)
     }
 
     func applyScale(_ s: CGFloat) {
@@ -218,7 +273,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
 
     var isShown: Bool { panel.isVisible }
     func show() { panel.orderFrontRegardless(); UserDefaults.standard.set(false, forKey: "hidden.\(id)") }
-    func hide() { panel.orderOut(nil); UserDefaults.standard.set(true, forKey: "hidden.\(id)") }
+    func hide() { label.hide(); panel.orderOut(nil); UserDefaults.standard.set(true, forKey: "hidden.\(id)") }
     func savePosition() { UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "pos.\(id)") }
 
     private func makeMenu() -> NSMenu {
