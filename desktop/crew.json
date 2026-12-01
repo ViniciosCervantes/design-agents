@@ -1,0 +1,7 @@
+{
+  "lead": { "role": "Product Design Lead", "file": "agents/01-product-design-lead.md", "name": "Norte", "body": "gota", "eyes": "feliz", "visor": "pilula", "color": "#8B3FD9", "lens": "#0B0B0D" },
+  "ux": { "role": "UX Research & Interaction", "file": "agents/02-ux-research-interaction.md", "name": "Trilha", "body": "nuvem", "eyes": "curioso", "visor": "pilula", "color": "#38B6D4", "lens": "#0B0B0D" },
+  "ui": { "role": "UI & Design Systems", "file": "agents/03-ui-design-systems.md", "name": "Traço", "body": "flor", "eyes": "brilho", "visor": "pilula", "color": "#E5197A", "lens": "#0B0B0D" },
+  "eng": { "role": "Design Engineer", "file": "agents/04-design-engineer.md", "name": "Forja", "body": "losango", "eyes": "focado", "visor": "pilula", "color": "#1F6BE6", "lens": "#0B0B0D" },
+  "rev": { "role": "Design Reviewer", "file": "agents/05-design-reviewer.md", "name": "Lupa", "body": "triangulo", "eyes": "atento", "visor": "pilula", "color": "#8CC514", "lens": "#0B0B0D" }
+}

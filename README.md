@@ -16,11 +16,36 @@ Every agent's core instructions are self-contained. External skills listed under
 │   ├── 03-ui-design-systems.md
 │   ├── 04-design-engineer.md
 │   └── 05-design-reviewer.md
-└── skills/
-    ├── product-problem-framing/SKILL.md
-    ├── ux-evidence-synthesis/SKILL.md
-    └── usability-test-planning/SKILL.md
+├── skills/
+│   ├── product-problem-framing/SKILL.md
+│   ├── ux-evidence-synthesis/SKILL.md
+│   └── usability-test-planning/SKILL.md
+├── mascots/index.html           # Orb Crew: character lineup, builder, and badges (web)
+└── desktop/                     # Orb Crew: floating desktop mascots (macOS app)
 ```
+
+## Mascots (Orb Crew)
+
+Each agent has a mascot: a geometric shape with a glossy visor and expressive eyes.
+
+| Agent | Mascot | Shape · eyes |
+|---|---|---|
+| Product Design Lead | **Norte** | Drop · happy |
+| UX Research & Interaction | **Trilha** | Cloud · curious |
+| UI & Design Systems | **Traço** | Flower · sparkle |
+| Design Engineer | **Forja** | Diamond · focused |
+| Design Reviewer | **Lupa** | Triangle · alert |
+
+- **Web — [`mascots/index.html`](mascots/index.html):** open in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors (with "Copy SVG for Figma"), *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
+- **Desktop — [`desktop/`](desktop/):** a native macOS app that keeps the mascots floating above all windows. Drag to move, click to poke, right-click for options; the menu bar icon toggles each mascot. Eyes follow the cursor.
+
+  ```bash
+  ./desktop/build.sh && open desktop/build/OrbCrew.app
+  ```
+
+  Requires Xcode command-line tools (macOS 13+). To apply your own crew, paste the JSON from *Ateliê* into **Edit configuration…** (menu bar) and choose **Reload**. The user copy lives at `~/Library/Application Support/OrbCrew/crew.json`; `desktop/crew.json` holds the defaults.
+
+  `desktop/mascot.html` duplicates the renderer from `mascots/index.html`; update both when changing shapes or eyes.
 
 ## The team
 

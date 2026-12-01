@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Orb Crew mascot</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
+  body { display: grid; grid-template-rows: 150px 1fr; justify-items: center; font-family: -apple-system, "SF Pro Rounded", system-ui, sans-serif; }
+  #char { width: 150px; height: 150px; }
+  .char { display: block; width: 100%; height: auto; overflow: visible; }
+  .char .float { animation: float 4.6s ease-in-out infinite; }
+  .char .look { transition: transform .18s cubic-bezier(.3,.7,.4,1); }
+  .char .eyes { transform-box: fill-box; transform-origin: 50% 50%; }
+  .char .eyes.blink { animation: blink .17s ease-in-out; }
+  .char .bodywrap { transform-box: fill-box; transform-origin: 50% 100%; }
+  .char .bodywrap.hop { animation: hop .55s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes blink { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
+  @keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 70% { transform: translateY(2px); } 100% { transform: translateY(0); } }
+  #tag {
+    align-self: start; margin-top: -4px;
+    font-size: 12px; font-weight: 600; letter-spacing: .01em;
+    color: #fff; background: rgba(20, 21, 24, .82);
+    padding: 3px 9px; border-radius: 999px;
+    opacity: 0; transform: translateY(-3px); transition: opacity .18s ease, transform .18s ease;
+  }
+  #tag.on { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .char .float, .char .bodywrap.hop, .char .eyes.blink { animation: none; } }
+</style>
+</head>
+<body>
+<div id="char"></div>
+<div id="tag"></div>
+<script>
+  // ---------- color helpers
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(...x.map((v, i) => v + (y[i] - v) * t)); };
+  const lum = h => { const [r, g, b] = rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const inkOn = h => lum(h) > .3 ? '#121316' : '#ffffff';
+
+  // ---------- geometry: every body is built from perfect circles, squares and straight-sided polygons
+  // Each entry: pieces (SVG shapes), corner rounding (stroke width with round joins), visor center + scale, highlight.
+  const GEO = {
+    circulo:  { pieces: ['<circle cx="100" cy="108" r="66"/>'], face: [100, 108, 1], hl: [74, 76, 18, 10] },
+    gota:     { pieces: [(() => { const r = 58, cy = 122, tip = 30, d = cy - tip, t = Math.acos(r / d), x = r * Math.sin(t), y = cy - r * Math.cos(t); return `<path d="M100 ${tip} L${(100 + x).toFixed(2)} ${y.toFixed(2)} A${r} ${r} 0 1 1 ${(100 - x).toFixed(2)} ${y.toFixed(2)} Z"/>`; })()], round: 12, face: [100, 128, 1], hl: [76, 104, 14, 9] },
+    losango:  { pieces: ['<path d="M100 42 L166 108 L100 174 L34 108 Z"/>'], round: 30, face: [100, 108, .92], hl: [80, 74, 12, 7] },
+    nuvem:    { pieces: ['<circle cx="64" cy="120" r="34"/>', '<circle cx="104" cy="92" r="44"/>', '<circle cx="140" cy="118" r="32"/>', '<rect x="30" y="112" width="140" height="52" rx="26"/>'], face: [102, 126, 1], hl: [84, 66, 15, 9] },
+    cabaca:   { pieces: ['<circle cx="100" cy="70" r="32"/>', '<circle cx="100" cy="134" r="50"/>'], face: [100, 136, .9], hl: [80, 106, 14, 8] },
+    triangulo:{ pieces: ['<path d="M100 44 L168 164 L32 164 Z"/>'], round: 30, face: [100, 136, .86], hl: [88, 80, 10, 6] },
+    flor:     { pieces: [...Array.from({ length: 5 }, (_, k) => { const a = (-90 + k * 72) * Math.PI / 180; return `<circle cx="${(100 + Math.cos(a) * 40).toFixed(2)}" cy="${(110 + Math.sin(a) * 40).toFixed(2)}" r="32"/>`; }), '<circle cx="100" cy="110" r="42"/>'], face: [100, 112, .92], hl: [82, 62, 12, 7] },
+    quadrado: { pieces: ['<rect x="40" y="46" width="120" height="120" rx="36"/>'], face: [100, 106, 1], hl: [68, 68, 16, 9] },
+  };
+
+  let uid = 0;
+  function charSVG(L, opts = {}) {
+    const u = 'c' + (uid++);
+    const C = L.color, V = L.lens || '#0B0B0D';
+    const g = GEO[L.body] || GEO.circulo;
+    // userSpaceOnUse gradients so composite shapes shade as one object
+    const defs = `<radialGradient id="${u}-b" gradientUnits="userSpaceOnUse" cx="72" cy="62" r="150"><stop offset="0" stop-color="${mix(C, '#ffffff', .28)}"/><stop offset=".55" stop-color="${C}"/><stop offset="1" stop-color="${mix(C, '#000000', .3)}"/></radialGradient>`
+      + `<radialGradient id="${u}-r" gradientUnits="userSpaceOnUse" cx="100" cy="104" r="86"><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>`
+      + `<linearGradient id="${u}-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(V, '#ffffff', .22)}"/><stop offset=".5" stop-color="${V}"/><stop offset="1" stop-color="${mix(V, '#000000', .45)}"/></linearGradient>`
+      + `<filter id="${u}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`
+      + `<filter id="${u}-s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>`;
+    const rw = g.round || 0;
+    const layer = fill => `<g fill="${fill}" stroke="${rw ? fill : 'none'}" stroke-width="${rw}" stroke-linejoin="round">${g.pieces.join('')}</g>`;
+    const body = layer(`url(#${u}-b)`) + layer(`url(#${u}-r)`);
+    const [hx, hy, hrx, hry] = g.hl;
+    const hl = `<ellipse cx="${hx}" cy="${hy}" rx="${hrx}" ry="${hry}" transform="rotate(-28 ${hx} ${hy})" fill="#fff" opacity=".42" filter="url(#${u}-f)"/>`;
+
+    // visor
+    const [fx, fy, fs] = g.face;
+    const W = 86, H = 50;
+    let visor;
+    if (L.visor === 'oval') visor = `<ellipse cx="0" cy="0" rx="${W / 2}" ry="${H / 2 + 2}" fill="url(#${u}-v)"/>`;
+    else if (L.visor === 'tela') visor = `<rect x="${-W / 2}" y="${-H / 2}" width="${W}" height="${H}" rx="13" fill="url(#${u}-v)"/>`;
+    else visor = `<rect x="${-W / 2}" y="${-H / 2}" width="${W}" height="${H}" rx="${H / 2}" fill="url(#${u}-v)"/>`;
+    const shine = `<path d="M${-W / 2 + 14} ${-H / 2 + 8} Q${-W / 2 + 22} ${-H / 2 + 4} ${-W / 2 + 34} ${-H / 2 + 4}" fill="none" stroke="#fff" stroke-opacity="${lum(V) > .5 ? .9 : .35}" stroke-width="3" stroke-linecap="round"/>`;
+
+    // eyes (drawn white on a dark visor, dark on a light one)
+    const E = inkOn(V), P = V;
+    const arc = (x, up, sw = 4.6) => `<path d="M${x - 8} ${up ? 3 : -2} Q${x} ${up ? -8 : 7} ${x + 8} ${up ? 3 : -2}" fill="none" stroke="${E}" stroke-width="${sw}" stroke-linecap="round"/>`;
+    const round = (x, px) => `<circle cx="${x}" cy="0" r="9" fill="${E}"/><circle class="pupil" cx="${x + px}" cy="1" r="4.6" fill="${P}"/>`;
+    const spark = x => `<path d="M${x} -10 Q${x + 1.6} -1.6 ${x + 10} 0 Q${x + 1.6} 1.6 ${x} 10 Q${x - 1.6} 1.6 ${x - 10} 0 Q${x - 1.6} -1.6 ${x} -10Z" fill="${E}"/>`;
+    const half = (x, rot) => `<path d="M${x - 8} -1 A8 8 0 0 0 ${x + 8} -1 Z" fill="${E}" transform="rotate(${rot} ${x} 0)"/>`;
+    const notch = (x, dir) => { const s = dir; return `<path d="M${x} 0 L${x + s * 7.8} -4.5 A9 9 0 1 ${s > 0 ? 0 : 1} ${x + s * 7.8} 4.5 Z" fill="${E}"/>`; };
+    let eyes = '';
+    switch (L.eyes) {
+      case 'feliz': eyes = arc(-17, true) + arc(17, true); break;
+      case 'focado': eyes = half(-17, 10) + half(17, -10); break;
+      case 'curioso': eyes = round(-17, 3) + round(17, 3); break;
+      case 'brilho': eyes = spark(-17) + spark(17); break;
+      case 'atento': eyes = notch(-17, 1) + notch(17, 1); break;
+      case 'piscada': eyes = round(-17, 2) + arc(17, true); break;
+      case 'pontos': eyes = `<circle cx="-17" cy="0" r="5.5" fill="${E}"/><circle cx="17" cy="0" r="5.5" fill="${E}"/>`; break;
+      case 'sono': eyes = `<path d="M-24 1 L-10 1 M10 1 L24 1" stroke="${E}" stroke-width="4.6" stroke-linecap="round"/>`; break;
+    }
+
+    const floor = `<ellipse cx="100" cy="190" rx="50" ry="6" fill="${C}" opacity=".25" filter="url(#${u}-s)"/>`;
+    const name = opts.label || '';
+    return `<svg class="char" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"${name ? ` role="img" aria-label="${name}"` : ' aria-hidden="true"'}><defs>${defs}</defs>${floor}<g class="float"><g class="bodywrap">${body}${hl}<g transform="translate(${fx} ${fy}) scale(${fs})">${visor}${shine}<g class="look"><g class="eyes">${eyes}</g></g></g></g></g></svg>`;
+  }
+
+
+  // ---------- desktop behaviour (driven by the Swift host)
+  const host = document.getElementById('char'), tag = document.getElementById('tag');
+  let agent = null, lastLook = 0, tagTimer = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  window.setAgent = a => { agent = a; host.innerHTML = charSVG(a, { label: a.name }); tag.textContent = a.name; };
+  window.look = (vx, vy) => {
+    const look = host.querySelector('.look'); if (!look) return;
+    lastLook = performance.now();
+    const d = Math.hypot(vx, vy) || 1, k = Math.min(1, d / 300);
+    look.setAttribute('transform', `translate(${(vx / d * 6 * k).toFixed(1)} ${(vy / d * 3.5 * k).toFixed(1)})`);
+  };
+  window.showName = (on, ms) => {
+    clearTimeout(tagTimer);
+    tag.classList.toggle('on', !!on);
+    if (on && ms) tagTimer = setTimeout(() => tag.classList.remove('on'), ms);
+  };
+  window.poke = () => {
+    const w = host.querySelector('.bodywrap'); if (!w || reduced) return;
+    w.classList.remove('hop'); void w.getBBox(); w.classList.add('hop');
+    showName(true, 2200);
+  };
+
+  // idle life: wander when the cursor is still, blink, and hop now and then
+  setInterval(() => {
+    if (performance.now() - lastLook < 2600) return;
+    const look = host.querySelector('.look'); if (!look) return;
+    look.setAttribute('transform', `translate(${((Math.random() - .5) * 10).toFixed(1)} ${((Math.random() - .5) * 5).toFixed(1)})`);
+  }, 2400);
+  if (!reduced) (function blink() {
+    setTimeout(() => {
+      const e = host.querySelector('.eyes');
+      if (e) { e.classList.remove('blink'); void e.getBBox(); e.classList.add('blink'); }
+      blink();
+    }, 1800 + Math.random() * 3500);
+  })();
+  if (!reduced) (function wiggle() {
+    setTimeout(() => { const w = host.querySelector('.bodywrap'); if (w) { w.classList.remove('hop'); void w.getBBox(); w.classList.add('hop'); } wiggle(); }, 25000 + Math.random() * 35000);
+  })();
+</script>
+</body>
+</html>
