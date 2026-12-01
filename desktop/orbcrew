@@ -1,0 +1,17 @@
+#!/bin/sh
+# Set a mascot's state from the terminal or any script.
+#   orbcrew <agent> <state>
+# agent: lead | ux | ui | eng | rev | an alias from crew.json | _all
+# state: dormindo | acordado | pensando | trabalhando | esperando | concluido
+if [ $# -ne 2 ]; then
+  echo "uso: orbcrew <agente> <estado>" >&2
+  echo "estados: dormindo acordado pensando trabalhando esperando concluido" >&2
+  exit 1
+fi
+case "$2" in
+  dormindo|acordado|pensando|trabalhando|esperando|concluido) ;;
+  *) echo "estado desconhecido: $2" >&2; exit 1 ;;
+esac
+d="$HOME/Library/Application Support/OrbCrew/status"
+mkdir -p "$d"
+printf '%s' "$2" > "$d/$1"

@@ -45,6 +45,42 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
   Requires Xcode command-line tools (macOS 13+). To apply your own crew, paste the JSON from *Ateliê* into **Edit configuration…** (menu bar) and choose **Reload**. The user copy lives at `~/Library/Application Support/OrbCrew/crew.json`; `desktop/crew.json` holds the defaults.
 
+  **Menu bar options:** size (small, medium, large, huge), layout (bottom row right/left, top row, right/left column, corner arc, corner group, or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
+
+  **States** show what each agent is doing:
+
+  | State | Looks like | Set by |
+  |---|---|---|
+  | `dormindo` | Closed eyes, dimmed, floating "z z Z" | Launch, or no activity for the auto-sleep delay |
+  | `acordado` | Normal; eyes follow the cursor | Clicking a sleeping mascot, or after `concluido` |
+  | `pensando` | Eyes up, swaying, thought bubble "…" | The agent was invoked |
+  | `trabalhando` | Focused eyes, quick bob, orbiting sparks | The agent is running tools |
+  | `esperando` | Curious eyes, "?" bubble | Claude Code needs your input |
+  | `concluido` | Happy eyes, hop, sparkle burst, "✓" | The agent finished (returns to `acordado` after 6 s) |
+
+  Anything can set a state by writing one word to `~/Library/Application Support/OrbCrew/status/<agent>`, where `<agent>` is an id (`lead`, `ux`, `ui`, `eng`, `rev`), an alias from `crew.json` (for example `product-design-lead`), or `_all`. From the terminal:
+
+  ```bash
+  ./desktop/orbcrew lead pensando
+  ```
+
+  The app writes every mascot's current state to `~/Library/Application Support/OrbCrew/current.json`.
+
+  **Claude Code integration:** the app installs `orbcrew-hook.py` into `~/Library/Application Support/OrbCrew/`. Add it to `~/.claude/settings.json` so mascots react when agents run:
+
+  ```json
+  {
+    "hooks": {
+      "PreToolUse":   [{ "matcher": "*", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "PostToolUse":  [{ "matcher": "Task|Agent", "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "SubagentStop": [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }],
+      "Notification": [{ "hooks": [{ "type": "command", "command": "python3 \"$HOME/Library/Application Support/OrbCrew/orbcrew-hook.py\"" }] }]
+    }
+  }
+  ```
+
+  The hook never blocks Claude Code and always exits 0. Starting an agent sets `pensando`. Tool calls inside a subagent set `trabalhando` when Claude Code reports the agent type. The agent returning sets `concluido`. A permission or input request sets `esperando` on busy mascots.
+
   `desktop/mascot.html` duplicates the renderer from `mascots/index.html`; update both when changing shapes or eyes.
 
 ## The team

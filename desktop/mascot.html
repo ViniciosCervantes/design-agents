@@ -5,11 +5,11 @@
 <title>Orb Crew mascot</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
-  body { display: grid; grid-template-rows: 150px 1fr; justify-items: center; font-family: -apple-system, "SF Pro Rounded", system-ui, sans-serif; }
-  #char { width: 150px; height: 150px; }
-  .char { display: block; width: 100%; height: auto; overflow: visible; }
+  body { display: grid; grid-template-rows: 150px 1fr; justify-items: center; font-family: -apple-system, "SF Pro Rounded", system-ui, sans-serif; width: 150px; height: 176px; transform-origin: 0 0; }
+  #char { position: relative; width: 150px; height: 150px; }
+  .char { display: block; width: 100%; height: auto; overflow: visible; transition: opacity .6s ease, filter .6s ease; }
   .char .float { animation: float 4.6s ease-in-out infinite; }
-  .char .look { transition: transform .18s cubic-bezier(.3,.7,.4,1); }
+  .char .look { transition: transform .25s cubic-bezier(.3,.7,.4,1); }
   .char .eyes { transform-box: fill-box; transform-origin: 50% 50%; }
   .char .eyes.blink { animation: blink .17s ease-in-out; }
   .char .bodywrap { transform-box: fill-box; transform-origin: 50% 100%; }
@@ -17,19 +17,61 @@
   @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
   @keyframes blink { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
   @keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 70% { transform: translateY(2px); } 100% { transform: translateY(0); } }
+
+  /* states */
+  body[data-state="dormindo"] .char { opacity: .78; filter: saturate(.65) brightness(.92); }
+  body[data-state="dormindo"] .char .float { animation: breathe 5.5s ease-in-out infinite; }
+  body[data-state="pensando"] .char .float { animation: sway 2.6s ease-in-out infinite; }
+  body[data-state="trabalhando"] .char .float { animation: busy .9s ease-in-out infinite; }
+  body[data-state="esperando"] .char .float { animation: float 2.2s ease-in-out infinite; }
+  @keyframes breathe { 0%,100% { transform: translateY(1px) scale(1, 1); } 50% { transform: translateY(2px) scale(1.015, .985); } }
+  @keyframes sway { 0%,100% { transform: rotate(-3deg) translateY(-2px); } 50% { transform: rotate(3deg) translateY(-4px); } }
+  @keyframes busy { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .char .float { transform-box: fill-box; transform-origin: 50% 90%; }
+
+  #fx { position: absolute; inset: 0; pointer-events: none; }
+  .bubble {
+    position: absolute; right: 4px; top: 4px; min-width: 34px; height: 26px; padding: 0 8px;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    background: #fff; color: #15161a; border-radius: 13px; font-weight: 700; font-size: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); animation: pop .35s cubic-bezier(.3,1.6,.5,1);
+  }
+  .bubble::after { content: ""; position: absolute; left: 6px; bottom: -6px; width: 9px; height: 9px; background: #fff; border-radius: 50%; }
+  .bubble::before { content: ""; position: absolute; left: -1px; bottom: -12px; width: 5px; height: 5px; background: #fff; border-radius: 50%; }
+  .bubble i { width: 6px; height: 6px; border-radius: 50%; background: #15161a; animation: dot 1.2s ease-in-out infinite; }
+  .bubble i:nth-child(2) { animation-delay: .15s; } .bubble i:nth-child(3) { animation-delay: .3s; }
+  .bubble.q { animation: pop .35s cubic-bezier(.3,1.6,.5,1), nudge 1.4s ease-in-out .4s infinite; }
+  .bubble.ok { background: #2fd27a; color: #fff; }
+  .bubble.ok::after, .bubble.ok::before { background: #2fd27a; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes dot { 0%,100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-3px); opacity: 1; } }
+  @keyframes nudge { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+  .z { position: absolute; right: 20px; top: 34px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.5); opacity: 0; animation: zz 3.6s ease-in infinite; }
+  .z:nth-child(2) { animation-delay: 1.2s; font-size: 17px; } .z:nth-child(3) { animation-delay: 2.4s; font-size: 21px; }
+  .z:nth-child(1) { font-size: 13px; }
+  @keyframes zz { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(16px, -34px); opacity: 0; } }
+  .orbit { position: absolute; left: 50%; top: 54%; width: 0; height: 0; animation: spin 1.6s linear infinite; }
+  .orbit b { position: absolute; left: 62px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--spark, #fff); box-shadow: 0 0 10px var(--spark, #fff); }
+  .orbit b + b { left: -72px; width: 7px; height: 7px; opacity: .7; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spark { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; color: var(--spark, #ffd84d); animation: burst .9s ease-out forwards; }
+  .spark svg { width: 100%; height: 100%; display: block; }
+  @keyframes burst { from { transform: translate(0, 0) scale(.2); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 0; } }
+
   #tag {
-    align-self: start; margin-top: -4px;
+    align-self: start; margin-top: -4px; white-space: nowrap;
     font-size: 12px; font-weight: 600; letter-spacing: .01em;
     color: #fff; background: rgba(20, 21, 24, .82);
     padding: 3px 9px; border-radius: 999px;
     opacity: 0; transform: translateY(-3px); transition: opacity .18s ease, transform .18s ease;
   }
+  #tag span { opacity: .65; font-weight: 500; }
   #tag.on { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) { .char .float, .char .bodywrap.hop, .char .eyes.blink { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .char .float, .char .bodywrap.hop, .char .eyes.blink, .z, .orbit, .bubble i { animation: none !important; } .z { opacity: .8; } }
 </style>
 </head>
-<body>
-<div id="char"></div>
+<body data-state="acordado">
+<div id="char"><div id="host"></div><div id="fx"></div></div>
 <div id="tag"></div>
 <script>
   // ---------- color helpers
@@ -103,44 +145,87 @@
   }
 
 
-  // ---------- desktop behaviour (driven by the Swift host)
-  const host = document.getElementById('char'), tag = document.getElementById('tag');
-  let agent = null, lastLook = 0, tagTimer = 0;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  window.setAgent = a => { agent = a; host.innerHTML = charSVG(a, { label: a.name }); tag.textContent = a.name; };
-  window.look = (vx, vy) => {
+  // ---------- desktop behaviour (driven by the Swift host)
+  const host = document.getElementById('host'), fx = document.getElementById('fx'), tag = document.getElementById('tag');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const LABEL = { dormindo: 'dormindo', acordado: 'acordado', pensando: 'pensando', trabalhando: 'trabalhando', esperando: 'esperando você', concluido: 'concluído' };
+  // eyes each state forces (null = keep the agent's own eyes)
+  const STATE_EYES = { dormindo: 'sono', pensando: null, trabalhando: 'focado', esperando: 'curioso', concluido: 'feliz', acordado: null };
+  let agent = null, state = 'acordado', lastLook = 0, tagTimer = 0, tagPinned = false;
+
+  function render() {
+    if (!agent) return;
+    const eyes = STATE_EYES[state] || agent.eyes;
+    host.innerHTML = charSVG({ ...agent, eyes }, { label: `${agent.name}, ${LABEL[state]}` });
+    if (state === 'pensando') setLook(-4, -3, true);
+    if (state === 'trabalhando') setLook(0, 2, true);
+    renderFx();
+    renderTag();
+  }
+  function renderTag() { if (agent) tag.innerHTML = `${esc(agent.name)} <span>· ${LABEL[state]}</span>`; }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sparkSVG = '<svg viewBox="-10 -10 20 20"><path d="M0 -10 Q1.6 -1.6 10 0 Q1.6 1.6 0 10 Q-1.6 1.6 -10 0 Q-1.6 -1.6 0 -10Z" fill="currentColor"/></svg>';
+
+  function renderFx() {
+    const spark = agent ? mix(agent.color, '#ffffff', .55) : '#fff';
+    fx.style.setProperty('--spark', spark);
+    switch (state) {
+      case 'dormindo': fx.innerHTML = '<span class="z">z</span><span class="z">z</span><span class="z">Z</span>'; break;
+      case 'pensando': fx.innerHTML = '<div class="bubble"><i></i><i></i><i></i></div>'; break;
+      case 'trabalhando': fx.innerHTML = '<div class="orbit"><b></b><b></b></div>'; break;
+      case 'esperando': fx.innerHTML = '<div class="bubble q">?</div>'; break;
+      case 'concluido': {
+        let s = '<div class="bubble ok">✓</div>';
+        if (!reduced) for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; s += `<span class="spark" style="--dx:${Math.cos(a) * 62}px;--dy:${Math.sin(a) * 56}px">${sparkSVG}</span>`; }
+        fx.innerHTML = s;
+        hop();
+        break;
+      }
+      default: fx.innerHTML = '';
+    }
+  }
+
+  function setLook(x, y, force) {
     const look = host.querySelector('.look'); if (!look) return;
+    if (!force && (state === 'dormindo' || state === 'pensando' || state === 'trabalhando')) return;
+    look.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  }
+  function hop() {
+    const w = host.querySelector('.bodywrap'); if (!w || reduced) return;
+    w.classList.remove('hop'); void w.getBBox(); w.classList.add('hop');
+  }
+
+  window.setAgent = a => { agent = a; render(); };
+  window.setState = s => { if (!LABEL[s] || s === state) return; state = s; document.body.dataset.state = s; render(); };
+  window.setScale = s => { document.body.style.transform = `scale(${s})`; };
+  window.look = (vx, vy) => {
     lastLook = performance.now();
     const d = Math.hypot(vx, vy) || 1, k = Math.min(1, d / 300);
-    look.setAttribute('transform', `translate(${(vx / d * 6 * k).toFixed(1)} ${(vy / d * 3.5 * k).toFixed(1)})`);
+    setLook(vx / d * 6 * k, vy / d * 3.5 * k);
   };
   window.showName = (on, ms) => {
     clearTimeout(tagTimer);
     tag.classList.toggle('on', !!on);
     if (on && ms) tagTimer = setTimeout(() => tag.classList.remove('on'), ms);
   };
-  window.poke = () => {
-    const w = host.querySelector('.bodywrap'); if (!w || reduced) return;
-    w.classList.remove('hop'); void w.getBBox(); w.classList.add('hop');
-    showName(true, 2200);
-  };
+  window.poke = () => { hop(); showName(true, 2200); };
 
-  // idle life: wander when the cursor is still, blink, and hop now and then
+  // idle life
   setInterval(() => {
+    if (state === 'dormindo' || state === 'pensando' || state === 'trabalhando') return;
     if (performance.now() - lastLook < 2600) return;
-    const look = host.querySelector('.look'); if (!look) return;
-    look.setAttribute('transform', `translate(${((Math.random() - .5) * 10).toFixed(1)} ${((Math.random() - .5) * 5).toFixed(1)})`);
+    setLook((Math.random() - .5) * 10, (Math.random() - .5) * 5);
   }, 2400);
   if (!reduced) (function blink() {
     setTimeout(() => {
       const e = host.querySelector('.eyes');
-      if (e) { e.classList.remove('blink'); void e.getBBox(); e.classList.add('blink'); }
+      if (e && state !== 'dormindo' && state !== 'concluido') { e.classList.remove('blink'); void e.getBBox(); e.classList.add('blink'); }
       blink();
     }, 1800 + Math.random() * 3500);
   })();
   if (!reduced) (function wiggle() {
-    setTimeout(() => { const w = host.querySelector('.bodywrap'); if (w) { w.classList.remove('hop'); void w.getBBox(); w.classList.add('hop'); } wiggle(); }, 25000 + Math.random() * 35000);
+    setTimeout(() => { if (state === 'acordado') hop(); wiggle(); }, 25000 + Math.random() * 35000);
   })();
 </script>
 </body>

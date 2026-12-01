@@ -22,6 +22,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 swiftc -O -swift-version 5 main.swift -o "$APP/Contents/MacOS/OrbCrew" -framework Cocoa -framework WebKit
-cp mascot.html crew.json "$APP/Contents/Resources/"
+cp mascot.html crew.json orbcrew-hook.py "$APP/Contents/Resources/"
 codesign --force --sign - "$APP" >/dev/null
 echo "Built $APP"
