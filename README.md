@@ -26,7 +26,7 @@ Every agent's core instructions are self-contained. External skills listed under
 
 ## Mascots (Orb Crew)
 
-Each agent has a mascot: a geometric shape with a glossy visor and expressive eyes.
+Each agent has a mascot: a geometric shape with a glossy visor and expressive eyes. **[Open Orb Crew →](https://vinicioscervantes.github.io/design-agents/mascots/)**
 
 | Agent | Mascot | Shape · eyes |
 |---|---|---|
@@ -36,7 +36,7 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 | Design Engineer | **Forja** | Blue diamond · focused |
 | Design Reviewer | **Lupa** | Green triangle · alert |
 
-- **Web — [`mascots/index.html`](mascots/index.html):** open in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors; changes stay pending until you click **Salvar** (or **Descartar alterações**), and "Copy SVG for Figma" exports a mascot, *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
+- **Web — [live page](https://vinicioscervantes.github.io/design-agents/mascots/) · source [`mascots/index.html`](mascots/index.html):** open the live page (GitHub Pages, updates on every merge to `main`) or the file in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors; changes stay pending until you click **Salvar** (or **Descartar alterações**), and "Copy SVG for Figma" exports a mascot, *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
 - **Desktop — [`desktop/`](desktop/):** a native macOS app that keeps the mascots floating above all windows. Drag to move, click to poke, right-click for options; the menu bar icon toggles each mascot. Eyes follow the cursor.
 
   ```bash
