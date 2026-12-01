@@ -12,7 +12,7 @@ import WebKit
 
 let agentOrder = ["lead", "ux", "ui", "eng", "rev"]
 let baseSize = NSSize(width: 150, height: 150)
-let ateliePage = "https://claude.ai/artifact/Nv8s3KK1y7bYPjmDRhuqbG#atelie"
+let ateliePage = "https://vinicioscervantes.github.io/design-agents/mascots/#agentes"
 let states = ["dormindo", "acordado", "pensando", "trabalhando", "esperando", "concluido"]
 let stateLabels = ["dormindo": "Dormindo", "acordado": "Acordado", "pensando": "Pensando", "trabalhando": "Trabalhando", "esperando": "Esperando você", "concluido": "Concluído"]
 
@@ -26,6 +26,7 @@ let layouts: [(String, String)] = [
     ("coluna-esq", "Coluna à esquerda"),
     ("arco", "Arco no canto"),
     ("grupo", "Grupinho no canto"),
+    ("dock", "Dock na lateral"),
     ("livre", "Livre (onde eu arrastar)"),
 ]
 let sleepOptions: [(String, Double)] = [("1 minuto", 60), ("2 minutos", 120), ("5 minutos", 300), ("15 minutos", 900), ("Nunca", 0)]
@@ -162,6 +163,53 @@ final class NameLabel {
         if let seconds { hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.hide() } }
     }
     func hide() { hideTimer?.invalidate(); panel.orderOut(nil) }
+}
+
+// MARK: - Side dock (a dark pill on the right edge that holds the mascots, with a + button)
+
+final class SideDock {
+    let panel: NSPanel
+    private let blur = NSVisualEffectView()
+    private let plus = NSButton()
+    var onPlus: (() -> Void)?
+    static let plusHeight: CGFloat = 34
+
+    init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.wantsLayer = true
+        blur.layer?.masksToBounds = true
+        blur.layer?.borderWidth = 1
+        blur.layer?.borderColor = NSColor(white: 1, alpha: 0.08).cgColor
+        plus.isBordered = false
+        plus.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Abrir o Orb Crew")
+        plus.contentTintColor = NSColor(white: 1, alpha: 0.6)
+        plus.target = self
+        plus.action = #selector(tapPlus)
+        plus.toolTip = "Criar ou editar agentes"
+        blur.addSubview(plus)
+        panel.contentView = blur
+    }
+
+    func place(_ frame: NSRect, animated: Bool) {
+        blur.layer?.cornerRadius = frame.width / 2
+        plus.frame = NSRect(x: 0, y: 6, width: frame.width, height: SideDock.plusHeight - 6)
+        if animated && panel.isVisible {
+            NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; panel.animator().setFrame(frame, display: true) }
+        } else { panel.setFrame(frame, display: true) }
+        plus.frame = NSRect(x: 0, y: 6, width: frame.width, height: SideDock.plusHeight - 6)
+        panel.orderFrontRegardless()
+    }
+    func hide() { panel.orderOut(nil) }
+    @objc private func tapPlus() { onPlus?() }
 }
 
 // MARK: - One mascot
@@ -312,7 +360,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
         return i
     }
     @objc func pokeAction() { js("poke()") }
-    @objc func hideAction() { hide(); app?.rebuildMenu() }
+    @objc func hideAction() { hide(); app?.restack(); app?.rebuildMenu() }
     @objc func toggleSleep() { setState(state == "dormindo" ? "acordado" : "dormindo") }
     @objc func pickState(_ sender: NSMenuItem) { if let s = sender.representedObject as? String { setState(s) } }
 }
@@ -321,6 +369,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var mascots: [Mascot] = []
+    let dock = SideDock()
     var status: NSStatusItem!
     var lookTimer: Timer?
     var lifeTimer: Timer?
@@ -338,6 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             status.button?.title = "◉"
         }
+        dock.onPlus = { [weak self] in self?.openAtelie() }
         loadCrew()
         lookTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 24.0, repeats: true) { [weak self] _ in self?.trackMouse() }
         lifeTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.life() }
@@ -361,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // pick up anything already reported in the last few minutes
         seenStatus = [:]
         keepOnScreen()
+        applyLayout(animated: false)
         rebuildMenu()
     }
 
@@ -396,7 +447,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSPoint(x: min(max(p.x, v.minX), v.maxX - size.width), y: min(max(p.y, v.minY), v.maxY - size.height))
     }
 
+    /// Dock: visible mascots stacked in a pill on the right edge, vertically centered.
+    func applyDock(animated: Bool) {
+        let shown = mascots.filter { $0.isShown }
+        guard !shown.isEmpty else { dock.hide(); return }
+        let v = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let w = panelSize.width, h = panelSize.height
+        let slot = h * 0.8, pad: CGFloat = 6, dockW = w + 4
+        let total = pad + CGFloat(shown.count) * slot + SideDock.plusHeight
+        let dockFrame = NSRect(x: v.maxX - dockW - 10, y: v.midY - total / 2, width: dockW, height: total)
+        dock.place(dockFrame, animated: animated)
+        for (i, m) in shown.enumerated() {
+            let centerY = dockFrame.maxY - pad - slot * (CGFloat(i) + 0.5)
+            let f = NSRect(x: dockFrame.midX - w / 2, y: centerY - h * 0.52, width: w, height: h)
+            if animated { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; m.panel.animator().setFrame(f, display: true) } }
+            else { m.panel.setFrame(f, display: true) }
+            m.panel.orderFrontRegardless()      // above the dock
+            m.savePosition()
+        }
+    }
+
     func applyLayout(animated: Bool = true) {
+        if Settings.layout == "dock" { applyDock(animated: animated); return }
+        dock.hide()
         guard Settings.layout != "livre" else { return }
         for (i, m) in mascots.enumerated() {
             let o = layoutOrigin(i, of: mascots.count, layout: Settings.layout)
@@ -411,6 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func userDragged() {
         if Settings.layout != "livre" {
             Settings.layout = "livre"
+            dock.hide()
             mascots.forEach { $0.savePosition() }
             rebuildMenu()
         }
@@ -541,7 +615,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Pôr todos para dormir", #selector(sleepAll))
         add(menu, demoTimer == nil ? "Ver demonstração dos estados" : "Parar demonstração", #selector(toggleDemo))
         menu.addItem(.separator())
-        add(menu, "Abrir o Ateliê…", #selector(openAtelie))
+        add(menu, "Abrir o Orb Crew…", #selector(openAtelie))
         add(menu, "Editar configuração…", #selector(openConfig))
         add(menu, "Recarregar configuração", #selector(reload), key: "r")
         menu.addItem(.separator())
@@ -557,6 +631,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggle(_ sender: NSMenuItem) {
         let m = mascots[sender.tag]
         m.isShown ? m.hide() : m.show()
+        restack()
         rebuildMenu()
     }
     @objc func pickSize(_ sender: NSMenuItem) {
@@ -577,8 +652,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Settings.sleepAfter = secs
         rebuildMenu()
     }
-    @objc func showAll() { mascots.forEach { $0.show() }; rebuildMenu() }
-    @objc func hideAll() { mascots.forEach { $0.hide() }; rebuildMenu() }
+    @objc func showAll() { mascots.forEach { $0.show() }; restack(); rebuildMenu() }
+    @objc func hideAll() { mascots.forEach { $0.hide() }; restack(); rebuildMenu() }
+    /// The dock re-stacks when mascots are shown or hidden.
+    func restack() { if Settings.layout == "dock" { applyDock(animated: true) } }
     @objc func wakeAll() { mascots.forEach { $0.setState("acordado") } }
     @objc func sleepAll() { mascots.forEach { $0.setState("dormindo") } }
     @objc func toggleDemo() {
