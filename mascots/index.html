@@ -1,18 +1,22 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orb Crew</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a studio with three views of one cast — Elenco (lineup on a stage you can light or darken), Ateliê (builder), Crachás (role badges). */
+/* Layout: app shell — icon rail | agent list | workspace (centered editor + suggestions), with a floating agent dock on the right edge. */
 :root {
-  --bg: #070708;
-  --surface: #0f1013;
-  --raised: #17191d;
-  --line: #24272d;
-  --fg: #f3f3f5;
-  --muted: #8c9099;
+  --bg: #0c0c0e;
+  --panel: #131316;
+  --surface: #18181c;
+  --raised: #202025;
+  --line: #26262c;
+  --line-strong: #34343c;
+  --fg: #f1f1f3;
+  --muted: #8b8b94;
+  --faint: #5c5c66;
   --agent: #8B3FD9;
   --on-agent: #ffffff;
   --stage: #000000;
@@ -26,27 +30,142 @@
 :root[data-stage="claro"] { --stage: #f6f6f4; --stage-fg: #111214; --stage-muted: #74777e; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body {
-  background: var(--bg); color: var(--fg);
-  font-family: var(--body); font-size: 15px; line-height: 1.5;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 20px 48px;
-}
-.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 20px; }
-button { font: inherit; color: inherit; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--body); }
+button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--agent); outline-offset: 2px; }
 
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--muted); }
-.brand i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--agent) 55%, #000 140%); display: inline-block; }
-.brand b { color: var(--fg); font-weight: 500; }
-.right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
-.tab { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 500; font-size: 14px; }
-.tab[aria-selected="true"] { background: var(--raised); color: var(--fg); }
-.light { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 13px; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
-.light i { width: 12px; height: 12px; border-radius: 50%; background: var(--stage); box-shadow: inset 0 0 0 1px #555; }
+.app {
+  height: 100%; display: grid; grid-template-columns: 56px 290px minmax(0, 1fr);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Rail */
+.rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; border-right: 1px solid var(--line); }
+.rail .logo { width: 28px; height: 28px; margin-bottom: 10px; }
+.rail button { width: 38px; height: 38px; border-radius: 10px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.rail button:hover { background: var(--surface); color: var(--fg); }
+.rail button[aria-current="page"] { background: var(--raised); color: var(--fg); }
+.rail svg { width: 19px; height: 19px; }
+.rail .spacer { flex: 1; }
+
+/* Sidebar */
+.side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.side-top { display: flex; gap: 8px; padding: 14px 12px 10px; }
+.search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; height: 36px; }
+.search svg { width: 15px; height: 15px; color: var(--muted); flex: none; }
+.search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; height: 100%; }
+.search input::placeholder { color: var(--faint); }
+.newbtn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fg); color: #111; display: grid; place-items: center; cursor: pointer; flex: none; }
+.newbtn svg { width: 16px; height: 16px; }
+.side-tabs { display: flex; gap: 14px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.side-tabs button { border: 0; background: none; padding: 8px 0; color: var(--muted); cursor: pointer; font-weight: 500; font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.side-tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--fg); }
+.list { flex: 1; overflow-y: auto; padding: 8px; display: grid; gap: 2px; align-content: start; }
+.item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.item:hover { background: var(--surface); }
+.item[aria-current="true"] { background: var(--raised); }
+.item .av { width: 44px; height: 44px; }
+.item b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item span { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item time { font-family: var(--mono); font-size: 11px; color: var(--faint); align-self: start; padding-top: 3px; }
+.empty { color: var(--muted); font-size: 13px; padding: 16px 10px; }
+
+/* Workspace */
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.crumb { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
+.crumb .mini { width: 22px; height: 22px; flex: none; }
+.crumb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.link { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.link:hover { color: var(--fg); background: var(--surface); }
+.scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+/* Editor */
+.editor { width: 100%; max-width: 440px; margin: 0 auto; padding: 40px 20px 28px; display: grid; gap: 16px; }
+.avatar { width: 128px; margin: 0 auto -4px; }
+.swatches { display: grid; grid-template-columns: repeat(9, 22px); justify-content: center; gap: 10px 10px; }
+.sw { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.pick { width: 38px; height: 38px; padding: 2px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; }
+.pick:hover { background: var(--surface); }
+.pick[aria-pressed="true"] { border-color: var(--agent); background: var(--surface); }
+.row-label { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); text-align: center; margin-bottom: -8px; }
+.seg { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.seg button { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); border-color: var(--line-strong); background: var(--raised); }
+.seg .dot { width: 18px; height: 18px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.seg .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 500; font-size: 13px; }
+.field label i { color: #ff6b6b; font-style: normal; margin-left: 2px; }
+.input, .textarea, .select { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.input { font-size: 15px; }
+.textarea { min-height: 72px; resize: vertical; }
+.input::placeholder, .textarea::placeholder { color: var(--faint); }
+.input:focus, .textarea:focus, .select:focus { outline: none; border-color: var(--line-strong); }
+.model { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 0 0 12px; }
+.model span { color: var(--muted); font-size: 13px; flex: none; }
+.model select { flex: 1; min-width: 0; background: transparent; border: 0; padding: 10px 12px 10px 0; cursor: pointer; text-align: right; }
+.model select:focus { outline: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.chip:hover { color: var(--fg); border-color: var(--line-strong); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-top: 4px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 16px; font-weight: 500; cursor: pointer; }
+.btn:hover { border-color: var(--line-strong); }
+.btn.primary { background: var(--fg); color: #111; border-color: transparent; }
+.btn:disabled { opacity: .45; cursor: default; }
+.more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 2px; }
+.more .link { font-size: 13px; }
+.more .link.danger:hover { color: #ff6b6b; }
+.note { text-align: center; font-family: var(--mono); font-size: 12px; color: var(--muted); min-height: 1.4em; }
+.note.pending { color: var(--agent); }
+textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+
+/* Suggestions */
+.sugg { padding: 8px 20px 24px; margin-top: auto; }
+.sugg h2 { font: 500 13px var(--body); color: var(--muted); margin: 0 0 10px; }
+.cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.card { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 14px; cursor: pointer; }
+.card:hover { border-color: var(--line-strong); background: var(--surface); }
+.card .av { width: 52px; }
+.card b { display: block; font-weight: 600; font-size: 15px; }
+.card span { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
+/* Side dock */
+.dock { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; background: rgba(24, 24, 28, .92); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 5; }
+.dock button { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 50%; cursor: pointer; padding: 2px; position: relative; }
+.dock button:hover { background: var(--raised); }
+.dock button[aria-current="true"]::after { content: ""; position: absolute; left: -4px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--fg); }
+.dock .plus { color: var(--muted); display: grid; place-items: center; }
+.dock .plus svg { width: 16px; height: 16px; }
+.dock .plus:hover { color: var(--fg); }
+
+/* Elenco + Crachás */
+.view-pad { padding: 24px 76px 32px 24px; }
+.lineup { background: var(--stage); color: var(--stage-fg); border: 1px solid var(--line); border-radius: 22px; padding: 36px 20px 28px; display: grid; gap: 24px; text-align: center; transition: background .3s ease, color .3s ease; }
+.lineup h1 { font: 700 clamp(36px, 6vw, 64px)/1 var(--display); letter-spacing: -.03em; margin: 0; text-wrap: balance; }
+.lineup .sub { color: var(--stage-muted); margin: 8px auto 0; max-width: 52ch; }
+.cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+.actor { width: 170px; max-width: 30%; background: none; border: 0; cursor: pointer; display: grid; gap: 10px; justify-items: center; color: var(--stage-fg); }
+.actor .char { transition: transform .25s cubic-bezier(.3,1.4,.5,1); }
+.actor:hover .char { transform: translateY(-6px); }
+.actor .tag { font-family: var(--mono); font-size: 12px; color: var(--stage-muted); display: flex; gap: 8px; }
+.actor .tag b { color: var(--stage-fg); font-weight: 500; }
+.stagebtn { justify-self: center; border: 1px solid var(--line); background: transparent; color: var(--stage-muted); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.badge { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; cursor: pointer; text-align: left; padding: 0; }
+.badge:hover { border-color: var(--line-strong); }
+.badge .hero { position: relative; background: var(--tint); padding: 20px 18px 6px; display: grid; place-items: center; }
+.badge .hero .num { position: absolute; top: 12px; left: 14px; font-family: var(--mono); font-size: 12px; color: #121316; opacity: .7; }
+.badge .hero .char { max-width: 130px; }
+.badge .info { padding: 14px 16px 16px; display: grid; gap: 8px; align-content: start; }
+.badge h3 { font: 700 26px/1 var(--display); margin: 0; letter-spacing: -.02em; }
+.badge .r { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.badge p { margin: 0; font-size: 13px; color: #c7cad1; }
+.badge .meta { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
 /* Character */
 .char { display: block; width: 100%; height: auto; overflow: visible; }
@@ -56,223 +175,139 @@ button { font: inherit; color: inherit; }
 .char .eyes.blink { animation: blink .17s ease-in-out; }
 .char .bodywrap { transform-box: fill-box; transform-origin: 50% 100%; }
 .char .bodywrap.hop { animation: hop .55s cubic-bezier(.3,1.6,.5,1); }
+.still .char .float { animation: none; }
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes blink { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
 @keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-14px); } 70% { transform: translateY(2px); } 100% { transform: translateY(0); } }
 
-/* Elenco */
-.lineup { background: var(--stage); color: var(--stage-fg); border: 1px solid var(--line); border-radius: 24px; padding: 40px 20px 32px; display: grid; gap: 28px; text-align: center; overflow: hidden; transition: background .3s ease, color .3s ease; }
-.lineup h1 { font-family: var(--display); font-weight: 700; font-size: clamp(40px, 7vw, 72px); line-height: 1; letter-spacing: -.03em; margin: 0; text-wrap: balance; }
-.lineup .sub { color: var(--stage-muted); margin: 10px auto 0; max-width: 52ch; }
-.cast { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: end; }
-@media (max-width: 720px) { .cast { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; } }
-.actor { background: none; border: 0; cursor: pointer; display: grid; gap: 12px; justify-items: center; padding: 6px; border-radius: 16px; color: var(--stage-fg); }
-.actor .char { max-width: 180px; transition: transform .25s cubic-bezier(.3,1.4,.5,1); }
-.actor:hover .char { transform: translateY(-6px); }
-.actor .tag { font-family: var(--mono); font-size: 12px; color: var(--stage-muted); display: flex; gap: 8px; }
-.actor .tag b { color: var(--stage-fg); font-weight: 500; }
-.actor .role { font-size: 12px; color: var(--stage-muted); opacity: 0; transition: opacity .2s ease; min-height: 1.5em; }
-.actor:hover .role, .actor:focus-visible .role { opacity: 1; }
-.foot { font-family: var(--mono); font-size: 12px; color: var(--stage-muted); }
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: #111; padding: 8px 14px; border-radius: 10px; font-weight: 500; font-size: 13px; z-index: 10; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 
-/* Ateliê */
-.studio { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 880px) { .studio { grid-template-columns: minmax(0, 1fr); } }
-.preview { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); background: var(--stage); color: var(--stage-fg); border: 1px solid var(--line); border-radius: 24px; padding: 16px; display: grid; gap: 8px; overflow: hidden; transition: background .3s ease; }
-@media (max-width: 880px) { .preview { position: relative; top: 0; } }
-.picker { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-.pick { width: 52px; height: 52px; padding: 3px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
-.pick[aria-current="true"] { border-color: var(--agent); }
-.spot { display: grid; place-items: center; padding: 16px 0 0; }
-.spot .char { max-width: 320px; }
-.pname { font-family: var(--display); font-weight: 700; font-size: clamp(36px, 6vw, 54px); line-height: 1; letter-spacing: -.02em; text-align: center; color: var(--agent); }
-.prole { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--stage-muted); text-align: center; padding-bottom: 8px; }
-.controls { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px; display: grid; gap: 22px; min-width: 0; }
-.group { display: grid; gap: 10px; }
-.label { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
-.label em { font-style: normal; color: var(--fg); text-transform: none; letter-spacing: 0; }
-input[type="text"] { font: 700 22px/1.2 var(--display); color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; width: 100%; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
-.chip:hover { background: var(--raised); }
-.chip[aria-pressed="true"] { border-color: var(--agent); background: var(--raised); }
-.chip b { font-family: var(--display); font-weight: 700; }
-.why { color: var(--muted); font-size: 13px; margin: 0; min-height: 1.5em; }
-.opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-#o-visor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.opt { border: 1px solid var(--line); background: var(--raised); border-radius: 14px; padding: 6px 4px; cursor: pointer; display: grid; gap: 2px; justify-items: center; }
-.opt:hover { border-color: #3a3e46; }
-.opt[aria-pressed="true"] { border-color: var(--agent); box-shadow: inset 0 0 0 1px var(--agent); }
-.opt .char { width: 56px; }
-.opt small { font-size: 11px; color: var(--muted); }
-.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
-.sw[aria-pressed="true"] { border-color: var(--fg); }
-input[type="color"] { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.btn { font-weight: 500; font-size: 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
-.btn:hover { border-color: var(--muted); }
-.btn.primary { background: var(--agent); color: var(--on-agent); border-color: transparent; }
-.savebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.savenote { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.savenote.pending { color: var(--agent); }
-.savenote.pending::before { content: "● "; }
-.btn:disabled { opacity: .55; cursor: default; }
-.toast { font-family: var(--mono); font-size: 12px; color: var(--agent); min-height: 1.3em; }
-textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
-
-/* Crachás */
-.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
-.badge { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; cursor: pointer; text-align: left; padding: 0; }
-.badge:hover { border-color: #3a3e46; }
-.badge .hero { position: relative; background: var(--tint); padding: 22px 18px 8px; display: grid; place-items: center; }
-.badge .hero .num { position: absolute; top: 14px; left: 16px; font-family: var(--mono); font-size: 12px; color: var(--tint-ink); opacity: .75; }
-.badge .hero .char { max-width: 140px; }
-.badge .info { padding: 16px 18px 18px; display: grid; gap: 10px; align-content: start; }
-.badge h3 { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; margin: 0; letter-spacing: -.02em; }
-.badge .r { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.badge p { margin: 0; font-size: 14px; color: #c7cad1; }
-.badge .fig { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
-.badge .fig b { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
-.badge .meta { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
-
+/* Narrow screens: rail on top, agent list as a strip, dock hidden */
+@media (max-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); height: auto; min-height: 100%; }
+  .rail { flex-direction: row; justify-content: flex-start; padding: 8px max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--line); }
+  .rail .logo { margin: 0 8px 0 0; }
+  .rail .spacer { display: none; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); }
+  .side-top { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .side-tabs { display: none; }
+  .list { display: flex; overflow-x: auto; overflow-y: hidden; gap: 4px; padding: 6px 12px 10px; }
+  .item { grid-template-columns: 1fr; justify-items: center; width: 76px; padding: 6px 4px; text-align: center; }
+  .item div span, .item time { display: none; }
+  .picks { gap: 4px; }
+  .pick { width: 34px; height: 34px; }
+  .item b { font-size: 12px; max-width: 70px; }
+  .scroll { overflow: visible; }
+  .bar { padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .dock { display: none; }
+  .view-pad { padding: 16px max(16px, env(safe-area-inset-left, 0px)); }
+  .sugg { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .actor { max-width: 31%; }
+}
 @media (prefers-reduced-motion: reduce) {
   .char .float, .char .eyes.blink, .char .bodywrap.hop { animation: none; }
   .char .look, .actor .char { transition: none; }
 }
 </style>
 
-<div class="wrap">
-  <div class="top">
-    <div class="brand"><i></i><b>design-agents</b> · lab</div>
-    <div class="right">
-      <button class="light" id="stageBtn" type="button"><i></i><span>Fundo escuro</span></button>
-      <div class="tabs" role="tablist" aria-label="Visualização">
-        <button class="tab" role="tab" data-view="elenco" type="button">Elenco</button>
-        <button class="tab" role="tab" data-view="atelie" type="button">Ateliê</button>
-        <button class="tab" role="tab" data-view="crachas" type="button">Crachás</button>
-      </div>
-    </div>
-  </div>
+<div class="app">
+  <nav class="rail" aria-label="Seções">
+    <div class="logo" id="logo"></div>
+    <button type="button" data-view="agentes" aria-label="Agentes" title="Agentes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="5"/><path d="M9 12v1.5M15 12v1.5M12 7V4"/></svg></button>
+    <button type="button" data-view="elenco" aria-label="Elenco" title="Elenco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="14" r="3"/><circle cx="12" cy="10" r="3"/><circle cx="18" cy="14" r="3"/><path d="M3 20h18"/></svg></button>
+    <button type="button" data-view="crachas" aria-label="Crachás" title="Crachás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="3"/><circle cx="12" cy="11" r="2.5"/><path d="M9 17h6M10 4v2h4V4"/></svg></button>
+    <div class="spacer"></div>
+    <button type="button" id="cfgBtn" aria-label="Copiar configuração do time para o app do desktop" title="Copiar configuração do time (app do desktop)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+  </nav>
 
-  <section id="v-elenco" class="lineup" aria-label="Elenco">
-    <div>
-      <h1>Time de design</h1>
-      <p class="sub">Cinco agentes, uma forma para cada função. Clique em um deles para personalizar.</p>
+  <aside class="side" aria-label="Agentes">
+    <div class="side-top">
+      <label class="search" for="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Buscar" autocomplete="off"></label>
+      <button class="newbtn" id="newBtn" type="button" aria-label="Novo agente" title="Novo agente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <div class="cast" id="cast"></div>
-    <div class="foot">github.com/ViniciosCervantes/design-agents</div>
-  </section>
+    <div class="side-tabs" role="tablist">
+      <button type="button" role="tab" data-filter="todos" aria-selected="true">Todos</button>
+      <button type="button" role="tab" data-filter="time">Time</button>
+      <button type="button" role="tab" data-filter="meus">Meus agentes</button>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
 
-  <section id="v-atelie" class="studio" aria-label="Ateliê" hidden>
-    <div class="preview">
-      <div class="picker" id="picker"></div>
-      <div class="spot" id="spot"></div>
-      <div class="pname" id="pname"></div>
-      <div class="prole" id="prole"></div>
-    </div>
-    <div class="controls">
-      <div class="savebar">
-        <button class="btn" id="saveBtn" type="button" disabled>Salvo ✓</button>
-        <button class="btn" id="discardBtn" type="button">Descartar alterações</button>
-        <span class="savenote" id="saveNote">Tudo salvo neste navegador</span>
+  <main class="main">
+    <section id="v-agentes" class="scroll" aria-label="Editor de agente">
+      <div class="bar">
+        <div class="crumb"><span class="mini" id="crumbAv"></span><span id="crumbName"></span></div>
+        <button class="link" id="cancelBtn" type="button" hidden>Cancelar</button>
       </div>
-      <div class="group">
-        <label class="label" for="nome">Nome</label>
-        <input type="text" id="nome" maxlength="14" autocomplete="off" spellcheck="false">
-        <div class="chips" id="chips"></div>
-        <p class="why" id="why"></p>
-      </div>
-      <div class="group"><span class="label">Forma <em id="lb-body"></em></span><div class="opts" id="o-body"></div></div>
-      <div class="group"><span class="label">Olhos <em id="lb-eyes"></em></span><div class="opts" id="o-eyes"></div></div>
-      <div class="group"><span class="label">Visor <em id="lb-visor"></em></span><div class="opts" id="o-visor"></div></div>
-      <div class="group"><span class="label">Cor</span><div class="swatches" id="sw-color"></div></div>
-      <div class="group"><span class="label">Cor do visor</span><div class="swatches" id="sw-lens"></div></div>
-      <div class="group">
-        <div class="actions">
-          <button class="btn" id="copySvg" type="button">Copiar SVG para o Figma</button>
-          <button class="btn" id="random" type="button">Aleatório</button>
-          <button class="btn" id="resetOne" type="button">Restaurar este</button>
+      <div class="editor">
+        <div class="avatar" id="avatar"></div>
+        <div class="swatches" id="colors" aria-label="Cor"></div>
+        <div class="row-label">Forma</div>
+        <div class="picks" id="shapes" aria-label="Forma"></div>
+        <div class="row-label">Olhos</div>
+        <div class="picks" id="eyes" aria-label="Olhos"></div>
+        <div class="seg" id="visor" aria-label="Visor"></div>
+        <div class="field">
+          <label for="nome">Nome<i>*</i></label>
+          <input class="input" id="nome" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Novo agente">
+          <div class="chips" id="names"></div>
         </div>
-        <div class="actions">
-          <button class="btn" id="copyCfg" type="button">Copiar configuração do time</button>
+        <div class="field">
+          <label for="ajuda">Em que este agente deve ajudar?</label>
+          <textarea class="textarea" id="ajuda" maxlength="400" placeholder="Revisar telas, escrever microcopy ou planejar testes com usuários."></textarea>
         </div>
-        <div class="toast" id="toast" role="status"></div>
+        <label class="model" for="modelo"><span>Modelo</span>
+          <select id="modelo">
+            <option value="">Herdar da sessão</option>
+            <option value="opus">Claude Opus 5.5 · mais capaz</option>
+            <option value="sonnet">Claude Sonnet 5.5 · equilibrado</option>
+            <option value="haiku">Claude Haiku 5.5 · mais rápido</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button class="btn primary" id="saveBtn" type="button">Criar agente</button>
+          <button class="btn" id="discardBtn" type="button" hidden>Descartar</button>
+        </div>
+        <div class="note" id="note"></div>
+        <div class="more">
+          <button class="link" id="mdBtn" type="button">Copiar .md para o Claude Code</button>
+          <a class="link" id="ghLink" href="#" target="_blank" rel="noopener" hidden>Ver no GitHub</a>
+          <button class="link" id="svgBtn" type="button">Copiar SVG para o Figma</button>
+          <button class="link" id="randBtn" type="button">Aleatório</button>
+          <button class="link danger" id="delBtn" type="button" hidden>Excluir agente</button>
+        </div>
         <textarea class="out" id="out" readonly hidden aria-label="Texto para copiar"></textarea>
       </div>
-    </div>
-  </section>
+      <div class="sugg">
+        <h2>Sugestões</h2>
+        <div class="cards" id="cards"></div>
+      </div>
+    </section>
 
-  <section id="v-crachas" aria-label="Crachás" hidden>
-    <div class="badges" id="badges"></div>
-  </section>
+    <section id="v-elenco" class="scroll" aria-label="Elenco" hidden>
+      <div class="view-pad">
+        <div class="lineup">
+          <div>
+            <h1>Time de design</h1>
+            <p class="sub">Uma forma para cada função. Clique em um agente para editar.</p>
+          </div>
+          <div class="cast" id="cast"></div>
+          <button class="stagebtn" id="stageBtn" type="button">Fundo claro</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="v-crachas" class="scroll" aria-label="Crachás" hidden>
+      <div class="view-pad"><div class="badges" id="badges"></div></div>
+    </section>
+  </main>
 </div>
+
+<nav class="dock" id="dock" aria-label="Acesso rápido aos agentes"></nav>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 (() => {
-  // ---------- data
-  const AGENTS = [
-    { id: 'lead', role: 'Product Design Lead', file: 'agents/01-product-design-lead.md', skills: 6,
-      does: 'Define o problema, o escopo e o critério de sucesso, e coordena o time.',
-      figma: 'Publica o briefing e monta o board do projeto.',
-      names: [['Maestro', 'rege o time inteiro'], ['Norte', 'dá a direção ao time'], ['Bússola', 'orienta cada decisão']],
-      look: { body: 'gota', eyes: 'feliz', visor: 'pilula', color: '#F2F2F2', lens: '#0B0B0D' } },
-    { id: 'ux', role: 'UX Research & Interaction', file: 'agents/02-ux-research-interaction.md', skills: 8,
-      does: 'Pesquisa a tarefa e desenha fluxos, estados e textos antes do visual.',
-      figma: 'Desenha fluxos, jornadas e estados no FigJam.',
-      names: [['Rota', 'desenha o fluxo de ponta a ponta'], ['Trilha', 'mapeia os caminhos de quem usa'], ['Faro', 'fareja evidências e problemas']],
-      look: { body: 'nuvem', eyes: 'curioso', visor: 'pilula', color: '#38B6D4', lens: '#0B0B0D' } },
-    { id: 'ui', role: 'UI & Design Systems', file: 'agents/03-ui-design-systems.md', skills: 8,
-      does: 'Transforma fluxos em telas, componentes e tokens consistentes.',
-      figma: 'Cria telas, componentes e tokens no próprio Figma.',
-      names: [['Forma', 'dá corpo ao fluxo'], ['Traço', 'cuida de cada detalhe visual'], ['Tinta', 'cor, tipografia e acabamento']],
-      look: { body: 'circulo', eyes: 'curioso', visor: 'pilula', color: '#FF6A3D', lens: '#0B0B0D' } },
-    { id: 'eng', role: 'Design Engineer', file: 'agents/04-design-engineer.md', skills: 8,
-      does: 'Constrói a interface e verifica o comportamento no navegador.',
-      figma: 'Implementa a partir do Figma e mapeia componentes no Code Connect.',
-      names: [['Forja', 'transforma design em interface real'], ['Chave', 'encaixa cada peça no código'], ['Obra', 'constrói e entrega funcionando']],
-      look: { body: 'losango', eyes: 'focado', visor: 'pilula', color: '#1F6BE6', lens: '#0B0B0D' } },
-    { id: 'rev', role: 'Design Reviewer', file: 'agents/05-design-reviewer.md', skills: 8,
-      does: 'Avalia a entrega como o usuário faria e confere cada correção.',
-      figma: 'Compara a entrega com os frames aprovados e anota os achados.',
-      names: [['Lupa', 'olha tudo de perto'], ['Crivo', 'separa o que passa do que não passa'], ['Olho', 'vê o que o usuário vai sentir']],
-      look: { body: 'triangulo', eyes: 'atento', visor: 'pilula', color: '#8CC514', lens: '#0B0B0D' } },
-  ];
-  const BODIES = [['circulo', 'Círculo'], ['gota', 'Gota'], ['losango', 'Losango'], ['nuvem', 'Nuvem'], ['cabaca', 'Cabaça'], ['triangulo', 'Triângulo'], ['flor', 'Flor'], ['quadrado', 'Quadrado']];
-  const EYES = [['feliz', 'Feliz'], ['focado', 'Focado'], ['curioso', 'Curioso'], ['brilho', 'Brilho'], ['atento', 'Atento'], ['piscada', 'Piscada'], ['pontos', 'Pontos'], ['sono', 'Sono']];
-  const VISORS = [['pilula', 'Pílula'], ['oval', 'Oval'], ['tela', 'Tela']];
-  const COLORS = ['#8B3FD9', '#1F6BE6', '#38B6D4', '#8CC514', '#E5197A', '#FF6A3D', '#FFC53D', '#14B8A6', '#F2F2F2', '#26282E'];
-  const LENSES = ['#0B0B0D', '#2A2D35', '#1B2A4A', '#F4F4F2'];
-  const KEY = 'orbcrew.v3';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // ---------- state
-  const fresh = a => ({ name: a.names[0][0], ...a.look });
-  let state = Object.fromEntries(AGENTS.map(a => [a.id, fresh(a)]));
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const a of AGENTS) if (s[a.id]) state[a.id] = { ...state[a.id], ...s[a.id] }; } catch (e) {}
-  let stage = 'escuro';
-  try { stage = localStorage.getItem(KEY + '.stage') || 'escuro'; } catch (e) {}
-  let dirty = false;
-  const save = () => { dirty = true; syncSave(); };   // edits are pending until Salvar
-  function saveNow() {
-    let ok = true;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { ok = false; }
-    dirty = !ok; syncSave();
-    return ok;
-  }
-  function syncSave() {
-    const b = document.getElementById('saveBtn'), n = document.getElementById('saveNote');
-    if (!b) return;
-    b.textContent = dirty ? 'Salvar' : 'Salvo ✓';
-    b.classList.toggle('primary', dirty);
-    b.disabled = !dirty;
-    n.textContent = dirty ? 'Alterações não salvas' : 'Tudo salvo neste navegador';
-    n.classList.toggle('pending', dirty);
-  }
-  let current = 'lead';
-
   // ---------- color helpers
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -343,207 +378,345 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
     return `<svg class="char" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"${name ? ` role="img" aria-label="${name}"` : ' aria-hidden="true"'}><defs>${defs}</defs>${floor}<g class="float"><g class="bodywrap">${body}${hl}<g transform="translate(${fx} ${fy}) scale(${fs})">${visor}${shine}<g class="look"><g class="eyes">${eyes}</g></g></g></g></g></svg>`;
   }
 
-  // ---------- helpers
+
+  // ---------- data
+  const REPO = 'https://github.com/ViniciosCervantes/design-agents/blob/main/';
+  const TEAM = [
+    { id: 'lead', role: 'Product Design Lead', file: 'agents/01-product-design-lead.md', skills: 6,
+      does: 'Define o problema, o escopo e o critério de sucesso, e coordena o time.',
+      names: ['Maestro', 'Norte', 'Bússola'],
+      look: { body: 'gota', eyes: 'feliz', visor: 'pilula', color: '#F2F2F2', lens: '#0B0B0D' } },
+    { id: 'ux', role: 'UX Research & Interaction', file: 'agents/02-ux-research-interaction.md', skills: 8,
+      does: 'Pesquisa a tarefa e desenha fluxos, estados e textos antes do visual.',
+      names: ['Rota', 'Trilha', 'Faro'],
+      look: { body: 'nuvem', eyes: 'curioso', visor: 'pilula', color: '#38B6D4', lens: '#0B0B0D' } },
+    { id: 'ui', role: 'UI & Design Systems', file: 'agents/03-ui-design-systems.md', skills: 8,
+      does: 'Transforma fluxos em telas, componentes e tokens consistentes no Figma.',
+      names: ['Forma', 'Traço', 'Tinta'],
+      look: { body: 'circulo', eyes: 'curioso', visor: 'pilula', color: '#FF6A3D', lens: '#0B0B0D' } },
+    { id: 'eng', role: 'Design Engineer', file: 'agents/04-design-engineer.md', skills: 8,
+      does: 'Constrói a interface a partir do Figma e verifica o comportamento no navegador.',
+      names: ['Forja', 'Chave', 'Obra'],
+      look: { body: 'losango', eyes: 'focado', visor: 'pilula', color: '#1F6BE6', lens: '#0B0B0D' } },
+    { id: 'rev', role: 'Design Reviewer', file: 'agents/05-design-reviewer.md', skills: 8,
+      does: 'Avalia a entrega como o usuário faria e confere cada correção.',
+      names: ['Lupa', 'Crivo', 'Olho'],
+      look: { body: 'triangulo', eyes: 'atento', visor: 'pilula', color: '#8CC514', lens: '#0B0B0D' } },
+  ];
+  const SUGGESTIONS = [
+    { name: 'Redator de interface', does: 'Escreve e revisa microcopy: botões, erros, estados vazios e onboarding.', look: { body: 'quadrado', eyes: 'feliz', visor: 'pilula', color: '#E5197A', lens: '#0B0B0D' } },
+    { name: 'Auditor de acessibilidade', does: 'Audita telas e código contra a WCAG 2.2 e propõe correções.', look: { body: 'flor', eyes: 'atento', visor: 'oval', color: '#14B8A6', lens: '#0B0B0D' } },
+    { name: 'Motion designer', does: 'Define e revisa animações: propósito, curva, duração e movimento reduzido.', look: { body: 'gota', eyes: 'brilho', visor: 'pilula', color: '#FFC53D', lens: '#0B0B0D' } },
+    { name: 'Pesquisador de usuários', does: 'Planeja entrevistas e testes, e sintetiza achados em decisões de design.', look: { body: 'cabaca', eyes: 'curioso', visor: 'pilula', color: '#8C8CFF', lens: '#0B0B0D' } },
+    { name: 'Design Ops', does: 'Organiza rituais, handoff e QA de design entre o time e a engenharia.', look: { body: 'quadrado', eyes: 'pontos', visor: 'tela', color: '#26282E', lens: '#F4F4F2' } },
+    { name: 'Analista de métricas', does: 'Liga decisões de design a indicadores e lê os dados de uso.', look: { body: 'losango', eyes: 'piscada', visor: 'pilula', color: '#9BE38A', lens: '#0B0B0D' } },
+  ];
+  const BODIES = [['circulo', 'Círculo'], ['gota', 'Gota'], ['losango', 'Losango'], ['nuvem', 'Nuvem'], ['cabaca', 'Cabaça'], ['triangulo', 'Triângulo'], ['flor', 'Flor'], ['quadrado', 'Quadrado']];
+  const EYES = [['feliz', 'Feliz'], ['focado', 'Focado'], ['curioso', 'Curioso'], ['brilho', 'Brilho'], ['atento', 'Atento'], ['piscada', 'Piscada'], ['pontos', 'Pontos'], ['sono', 'Sono']];
+  const VISORS = [['pilula', 'Pílula'], ['oval', 'Oval'], ['tela', 'Tela']];
+  const COLORS = ['#8B3FD9', '#E5484D', '#FF8A1F', '#FFC53D', '#8CC514', '#2FB67C', '#14B8A6', '#38B6D4', '#1F6BE6',
+                  '#3A4BA8', '#6366F1', '#A855F7', '#E5197A', '#F472B6', '#B23A5A', '#8A5A3C', '#E3C08D', '#F2F2F2'];
+  const LENSES = ['#0B0B0D', '#2A2D35', '#1B2A4A', '#F4F4F2'];
+  const MODELS = { '': 'Herdar da sessão', opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5' };
+  const KEY = 'orbcrew.v4';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- store: every agent (team + yours) lives in one map
+  const teamEntry = a => ({ name: a.names[0], does: a.does, model: '', ...a.look });
+  let store = { agents: Object.fromEntries(TEAM.map(a => [a.id, teamEntry(a)])), mine: [] };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && s.agents) { store.agents = { ...store.agents, ...s.agents }; store.mine = (s.mine || []).filter(id => s.agents[id]); }
+    else { // migrate the previous version's saved crew
+      const old = JSON.parse(localStorage.getItem('orbcrew.v3') || 'null');
+      if (old) for (const a of TEAM) if (old[a.id]) store.agents[a.id] = { ...store.agents[a.id], ...old[a.id] };
+    }
+  } catch (e) {}
+  let stage = 'escuro';
+  try { stage = localStorage.getItem(KEY + '.stage') || 'escuro'; } catch (e) {}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (e) { return false; } };
+
+  const team = id => TEAM.find(a => a.id === id);
+  const allIds = () => [...TEAM.map(a => a.id), ...store.mine];
+  const roleOf = id => team(id) ? team(id).role : 'Meu agente';
+
+  // selection + draft being edited ('new' = creating)
+  let current = 'lead', draft = { ...store.agents.lead }, filter = 'todos', query = '';
+  const isNew = () => current === 'new';
+  const dirty = () => isNew() || JSON.stringify(draft) !== JSON.stringify(store.agents[current]);
+
+  // ---------- small helpers
   const $ = id => document.getElementById(id);
-  const agent = id => AGENTS.find(a => a.id === id);
-  const nameOf = id => state[id].name || agent(id).names[0][0];
-  const label = (list, v) => (list.find(x => x[0] === v) || [, ''])[1];
-  function toast(msg) { $('toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').textContent = '', 2600); }
-  function copyText(text, okMsg) {
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let toastT = 0;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2400); }
+  function copyText(text, ok) {
     const out = $('out');
-    const fail = () => { out.hidden = false; out.value = text; out.select(); toast('Selecione e copie o texto abaixo'); };
-    try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; toast(okMsg); }, fail); } catch (e) { fail(); }
+    const fail = () => { out.hidden = false; out.value = text; out.select(); toast('Selecione e copie o texto abaixo do editor'); };
+    try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; toast(ok); }, fail); } catch (e) { fail(); }
   }
-  function applyAccent() {
-    const c = state[current].color;
-    const vis = lum(c) < .04 ? mix(c, '#ffffff', .5) : c;
+  function accent(color) {
+    const vis = lum(color) < .04 ? mix(color, '#ffffff', .5) : color;
     document.documentElement.style.setProperty('--agent', vis);
-    document.documentElement.style.setProperty('--on-agent', inkOn(vis));
   }
-  function applyStage() {
-    document.documentElement.dataset.stage = stage;
-    $('stageBtn').querySelector('span').textContent = stage === 'claro' ? 'Fundo claro' : 'Fundo escuro';
-  }
-  $('stageBtn').addEventListener('click', () => { stage = stage === 'claro' ? 'escuro' : 'claro'; try { localStorage.setItem(KEY + '.stage', stage); } catch (e) {} applyStage(); });
+  const slug = s => (s || 'agente').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agente';
+  function hhmm(i) { const d = new Date(); d.setMinutes(d.getMinutes() - i * 17); return d.toTimeString().slice(0, 5); }
 
-  // ---------- views
-  function renderCast() {
-    const box = $('cast'); box.innerHTML = '';
-    AGENTS.forEach((a, i) => {
+  // ---------- sidebar
+  function renderList() {
+    const box = $('list'); box.innerHTML = '';
+    const q = query.trim().toLowerCase();
+    const ids = allIds().filter(id => (filter === 'todos') || (filter === 'time' ? !!team(id) : !team(id)))
+      .filter(id => { const a = store.agents[id]; return !q || [a.name, a.does, roleOf(id)].join(' ').toLowerCase().includes(q); });
+    if (!ids.length) { box.innerHTML = `<div class="empty">${filter === 'meus' && !q ? 'Você ainda não criou agentes. Use o botão + ou uma sugestão.' : 'Nenhum agente encontrado.'}</div>`; return; }
+    ids.forEach((id, i) => {
+      const a = id === current && !isNew() ? draft : store.agents[id];
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'actor';
-      b.innerHTML = charSVG(state[a.id], { label: `${nameOf(a.id)}, ${a.role}` }) + `<div class="tag"><span>0${i + 1}</span><b></b></div><div class="role"></div>`;
-      b.querySelector('b').textContent = nameOf(a.id);
-      b.querySelector('.role').textContent = a.role;
-      b.addEventListener('click', () => { current = a.id; go('atelie'); });
+      b.type = 'button'; b.className = 'item still';
+      b.setAttribute('aria-current', id === current ? 'true' : 'false');
+      b.innerHTML = `<span class="av">${charSVG(a)}</span><div><b>${esc(a.name || 'Sem nome')}</b><span>${esc(roleOf(id))} · ${esc(MODELS[a.model || ''])}</span></div><time>${team(id) ? hhmm(i) : 'meu'}</time>`;
+      b.addEventListener('click', () => select(id));
       box.appendChild(b);
     });
   }
 
-  function renderBadges() {
-    const box = $('badges'); box.innerHTML = '';
-    AGENTS.forEach((a, i) => {
-      const s = state[a.id];
+  function renderDock() {
+    const box = $('dock'); box.innerHTML = '';
+    for (const id of allIds()) {
+      const a = id === current && !isNew() ? draft : store.agents[id];
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'badge';
-      b.style.setProperty('--tint', `linear-gradient(160deg, ${mix(s.color, '#ffffff', .82)}, ${mix(s.color, '#ffffff', .62)})`);
-      b.style.setProperty('--tint-ink', '#121316');
-      b.innerHTML = `<div class="hero"><span class="num">0${i + 1}</span>${charSVG(s, { label: nameOf(a.id) })}</div>
-        <div class="info"><div><h3></h3><div class="r"></div></div><p class="does"></p><div class="fig"><b>Figma</b><span></span></div>
-        <div class="meta"><span>${a.skills} skills</span><span>${a.file.replace('agents/', '')}</span></div></div>`;
-      b.querySelector('h3').textContent = nameOf(a.id);
-      b.querySelector('.r').textContent = a.role;
-      b.querySelector('.does').textContent = a.does;
-      b.querySelector('.fig span').textContent = a.figma;
-      b.addEventListener('click', () => { current = a.id; go('atelie'); });
-      box.appendChild(b);
-    });
-  }
-
-  function renderPicker() {
-    const box = $('picker'); box.innerHTML = '';
-    for (const a of AGENTS) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'pick';
-      b.setAttribute('aria-label', `Editar ${nameOf(a.id)}`);
-      b.setAttribute('aria-current', a.id === current ? 'true' : 'false');
-      b.innerHTML = charSVG(state[a.id]);
-      b.addEventListener('click', () => { current = a.id; renderStudio(true); });
+      b.type = 'button'; b.title = `${a.name} · ${roleOf(id)}`; b.setAttribute('aria-label', a.name);
+      b.setAttribute('aria-current', id === current ? 'true' : 'false');
+      b.innerHTML = charSVG(a);
+      b.addEventListener('click', () => select(id));
       box.appendChild(b);
     }
+    const plus = document.createElement('button');
+    plus.type = 'button'; plus.className = 'plus'; plus.setAttribute('aria-label', 'Novo agente'); plus.title = 'Novo agente';
+    plus.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    plus.addEventListener('click', () => startNew());
+    box.appendChild(plus);
   }
 
-  function renderOpts(boxId, list, key) {
-    const box = $(boxId); box.innerHTML = '';
-    const s = state[current];
-    for (const [v, txt] of list) {
+  // ---------- editor
+  function renderEditor(hop) {
+    accent(draft.color);
+    $('avatar').innerHTML = charSVG(draft, { label: draft.name || 'Novo agente' });
+    if (hop && !reduced) { const w = $('avatar').querySelector('.bodywrap'); w.classList.add('hop'); setTimeout(() => w.classList.remove('hop'), 560); }
+    $('crumbAv').innerHTML = charSVG(draft);
+    $('crumbName').textContent = isNew() ? 'Novo agente' : (draft.name || 'Sem nome');
+    $('cancelBtn').hidden = !isNew();
+
+    const colors = $('colors'); colors.innerHTML = '';
+    for (const c of COLORS) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'opt';
-      b.setAttribute('aria-pressed', s[key] === v ? 'true' : 'false');
-      b.setAttribute('aria-label', txt);
-      b.innerHTML = charSVG({ ...s, [key]: v }) + `<small>${txt}</small>`;
-      b.addEventListener('click', () => { state[current][key] = v; changed(key === 'body'); });
-      box.appendChild(b);
+      b.type = 'button'; b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', 'Cor ' + c);
+      b.setAttribute('aria-pressed', c.toUpperCase() === draft.color.toUpperCase() ? 'true' : 'false');
+      b.addEventListener('click', () => edit({ color: c }));
+      colors.appendChild(b);
     }
-    $('lb-' + key).textContent = label(list, s[key]);
-  }
+    picks('shapes', BODIES, 'body');
+    picks('eyes', EYES, 'eyes');
 
-  function renderSwatches(boxId, list, key, inputId) {
-    const box = $(boxId); box.innerHTML = '';
-    const cur = state[current][key].toUpperCase();
-    for (const c of list) {
+    const seg = $('visor'); seg.innerHTML = '';
+    for (const [v, t] of VISORS) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sw'; b.style.background = c;
-      b.setAttribute('aria-label', c); b.setAttribute('aria-pressed', c.toUpperCase() === cur ? 'true' : 'false');
-      b.addEventListener('click', () => { state[current][key] = c.toUpperCase(); changed(false); });
-      box.appendChild(b);
+      b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', draft.visor === v ? 'true' : 'false');
+      b.addEventListener('click', () => edit({ visor: v }));
+      seg.appendChild(b);
     }
-    const inp = document.createElement('input');
-    inp.type = 'color'; inp.id = inputId; inp.value = cur.toLowerCase(); inp.setAttribute('aria-label', 'Cor personalizada');
-    inp.addEventListener('input', e => { state[current][key] = e.target.value.toUpperCase(); changed(false, true); });
-    inp.addEventListener('change', () => changed(false));
-    box.appendChild(inp);
-  }
-
-  function renderChips() {
-    const a = agent(current), s = state[current];
-    const box = $('chips'); box.innerHTML = '';
-    for (const [n] of a.names) {
+    for (const c of LENSES) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip';
-      b.setAttribute('aria-pressed', s.name === n ? 'true' : 'false');
-      b.innerHTML = '<b></b>'; b.querySelector('b').textContent = n;
-      b.addEventListener('click', () => { state[current].name = n; $('nome').value = n; save(); $('pname').textContent = n; renderChips(); renderPicker(); });
-      box.appendChild(b);
+      b.type = 'button'; b.className = 'dot'; b.style.background = c; b.setAttribute('aria-label', 'Cor do visor ' + c);
+      b.setAttribute('aria-pressed', c.toUpperCase() === (draft.lens || '').toUpperCase() ? 'true' : 'false');
+      b.addEventListener('click', () => edit({ lens: c }));
+      seg.appendChild(b);
     }
-    const hit = a.names.find(([n]) => n === s.name);
-    $('why').textContent = hit ? `${hit[0]}: ${hit[1]}.` : 'Nome personalizado.';
-  }
 
-  function renderSpot(hop) {
-    $('spot').innerHTML = charSVG(state[current], { label: `${nameOf(current)}, ${agent(current).role}` });
-    if (hop && !reduced) { const w = $('spot').querySelector('.bodywrap'); w.classList.add('hop'); setTimeout(() => w.classList.remove('hop'), 560); }
-    $('pname').textContent = nameOf(current);
-    $('prole').textContent = agent(current).role;
-  }
+    if (document.activeElement !== $('nome')) $('nome').value = draft.name || '';
+    if (document.activeElement !== $('ajuda')) $('ajuda').value = draft.does || '';
+    $('modelo').value = draft.model || '';
 
-  function renderStudio(hop) {
-    applyAccent();
-    renderPicker(); renderSpot(hop);
-    $('nome').value = state[current].name;
-    renderChips();
-    renderOpts('o-body', BODIES, 'body');
-    renderOpts('o-eyes', EYES, 'eyes');
-    renderOpts('o-visor', VISORS, 'visor');
-    renderSwatches('sw-color', COLORS, 'color', 'cor');
-    renderSwatches('sw-lens', LENSES, 'lens', 'corVisor');
+    const t = team(current);
+    const chips = $('names'); chips.innerHTML = '';
+    for (const n of (t ? t.names : [])) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = n;
+      b.addEventListener('click', () => { edit({ name: n }); $('nome').value = n; });
+      chips.appendChild(b);
+    }
+    $('ghLink').hidden = !t; if (t) $('ghLink').href = REPO + t.file;
+    $('mdBtn').hidden = !!t;
+    $('delBtn').hidden = !!t || isNew();
     syncSave();
   }
 
-  let pending = 0;
-  function changed(hop, live) {
-    save();
-    if (live) { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { applyAccent(); renderSpot(false); renderPicker(); }); return; }
-    renderStudio(hop);
+  function picks(boxId, list, key) {
+    const box = $(boxId); box.innerHTML = '';
+    for (const [v, t] of list) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick still'; b.title = t; b.setAttribute('aria-label', t);
+      b.setAttribute('aria-pressed', draft[key] === v ? 'true' : 'false');
+      b.innerHTML = charSVG({ ...draft, [key]: v });
+      b.addEventListener('click', () => edit({ [key]: v }, key === 'body'));
+      box.appendChild(b);
+    }
   }
 
-  $('nome').addEventListener('input', e => { state[current].name = e.target.value.trim().slice(0, 14); save(); $('pname').textContent = nameOf(current); renderChips(); renderPicker(); });
-  const pickR = l => l[Math.floor(Math.random() * l.length)];
-  $('random').addEventListener('click', () => {
-    Object.assign(state[current], { body: pickR(BODIES)[0], eyes: pickR(EYES)[0], visor: pickR(VISORS)[0], color: pickR(COLORS), lens: Math.random() < .8 ? '#0B0B0D' : pickR(LENSES) });
-    changed(true);
+  function syncSave() {
+    const d = dirty(), named = !!(draft.name || '').trim();
+    $('saveBtn').textContent = isNew() ? 'Criar agente' : (d ? 'Salvar alterações' : 'Salvo ✓');
+    $('saveBtn').disabled = !d || !named;
+    $('saveBtn').classList.toggle('primary', d && named);
+    $('discardBtn').hidden = isNew() || !d;
+    const note = $('note');
+    note.classList.toggle('pending', d && !isNew());
+    note.textContent = isNew() ? (named ? '' : 'Dê um nome para criar o agente') : (d ? '● Alterações não salvas' : 'Tudo salvo neste navegador');
+  }
+
+  let raf = 0;
+  function edit(patch, hop) {
+    Object.assign(draft, patch);
+    if ('name' in patch || 'does' in patch || 'model' in patch) { // typing: keep focus, redraw only what shows the text
+      $('crumbName').textContent = isNew() ? 'Novo agente' : (draft.name || 'Sem nome');
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderList(); renderDock(); });
+      syncSave(); return;
+    }
+    renderEditor(hop); renderList(); renderDock();
+  }
+
+  function select(id) {
+    if (id === current && !isNew()) { go('agentes'); return; }
+    current = id; draft = { ...store.agents[id] };
+    go('agentes'); renderEditor(true); renderList(); renderDock();
+  }
+
+  function startNew(preset) {
+    current = 'new';
+    const base = preset || { name: '', does: '', look: { body: 'circulo', eyes: 'feliz', visor: 'pilula', color: '#8B3FD9', lens: '#0B0B0D' } };
+    draft = { name: preset ? preset.name : '', does: base.does || '', model: '', ...base.look };
+    go('agentes'); renderEditor(true); renderList(); renderDock();
+    if (!preset) $('nome').focus();
+  }
+
+  $('nome').addEventListener('input', e => edit({ name: e.target.value.slice(0, 24) }));
+  $('ajuda').addEventListener('input', e => edit({ does: e.target.value.slice(0, 400) }));
+  $('modelo').addEventListener('change', e => edit({ model: e.target.value }));
+  $('newBtn').addEventListener('click', () => startNew());
+  $('cancelBtn').addEventListener('click', () => select(store.mine.length ? store.mine[store.mine.length - 1] : 'lead'));
+  $('q').addEventListener('input', e => { query = e.target.value; renderList(); });
+  document.querySelectorAll('.side-tabs button').forEach(b => b.addEventListener('click', () => {
+    filter = b.dataset.filter;
+    document.querySelectorAll('.side-tabs button').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+    renderList();
+  }));
+
+  $('saveBtn').addEventListener('click', () => {
+    draft.name = (draft.name || '').trim();
+    if (!draft.name) return;
+    if (isNew()) {
+      const id = 'meu-' + Date.now().toString(36);
+      store.agents[id] = { ...draft }; store.mine.push(id); current = id;
+      toast(persist() ? `${draft.name} foi criado` : 'Não foi possível salvar neste navegador');
+    } else {
+      store.agents[current] = { ...draft };
+      toast(persist() ? 'Alterações salvas' : 'Não foi possível salvar neste navegador');
+    }
+    draft = { ...store.agents[current] };
+    renderEditor(false); renderList(); renderDock();
   });
-  let armed = false;
-  $('resetOne').addEventListener('click', e => {
-    if (!armed) { armed = true; e.target.textContent = 'Clique de novo para restaurar'; setTimeout(() => { armed = false; e.target.textContent = 'Restaurar este'; }, 2500); return; }
-    armed = false; e.target.textContent = 'Restaurar este';
-    state[current] = fresh(agent(current)); changed(true); toast('Personagem restaurado');
-  });
-  $('copySvg').addEventListener('click', () => {
-    const svg = charSVG(state[current], { label: nameOf(current) }).replace('class="char"', 'width="400" height="400"').replace(/ class="[^"]*"/g, '');
-    copyText(svg, 'SVG copiado. Cole direto no Figma');
-  });
-  $('copyCfg').addEventListener('click', () => {
-    const cfg = Object.fromEntries(AGENTS.map(a => [a.id, { role: a.role, file: a.file, ...state[a.id] }]));
-    copyText(JSON.stringify(cfg, null, 2), 'Configuração do time copiada');
+  $('discardBtn').addEventListener('click', () => { draft = { ...store.agents[current] }; renderEditor(true); renderList(); renderDock(); toast('Voltou para a última versão salva'); });
+
+  let delArmed = false;
+  $('delBtn').addEventListener('click', e => {
+    if (!delArmed) { delArmed = true; e.target.textContent = 'Clique de novo para excluir'; setTimeout(() => { delArmed = false; e.target.textContent = 'Excluir agente'; }, 2500); return; }
+    delArmed = false; e.target.textContent = 'Excluir agente';
+    const name = store.agents[current].name;
+    delete store.agents[current]; store.mine = store.mine.filter(x => x !== current); persist();
+    toast(`${name} foi excluído`); select('lead');
   });
 
-  $('saveBtn').addEventListener('click', () => { toast(saveNow() ? 'Personagens salvos' : 'Não foi possível salvar neste navegador'); });
-  let discardArmed = false;
-  $('discardBtn').addEventListener('click', e => {
-    if (!dirty) { toast('Nada para descartar'); return; }
-    if (!discardArmed) { discardArmed = true; e.target.textContent = 'Clique de novo para descartar'; setTimeout(() => { discardArmed = false; e.target.textContent = 'Descartar alterações'; }, 2500); return; }
-    discardArmed = false; e.target.textContent = 'Descartar alterações';
-    state = Object.fromEntries(AGENTS.map(a => [a.id, fresh(a)]));
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const a of AGENTS) if (s[a.id]) state[a.id] = { ...state[a.id], ...s[a.id] }; } catch (err) {}
-    dirty = false; syncSave(); renderStudio(true); toast('Voltou para a última versão salva');
+  const pickR = l => l[Math.floor(Math.random() * l.length)];
+  $('randBtn').addEventListener('click', () => edit({ body: pickR(BODIES)[0], eyes: pickR(EYES)[0], visor: pickR(VISORS)[0], color: pickR(COLORS) }, true));
+  $('svgBtn').addEventListener('click', () => copyText(charSVG(draft, { label: draft.name }).replace('class="char"', 'width="400" height="400"').replace(/ class="[^"]*"/g, ''), 'SVG copiado. Cole direto no Figma'));
+  $('mdBtn').addEventListener('click', () => {
+    const name = (draft.name || 'Novo agente').trim();
+    const md = `---\nname: ${slug(name)}\ndescription: ${(draft.does || name).replace(/\n+/g, ' ')}\n${draft.model ? `model: ${draft.model}\n` : ''}---\n\n# ${name}\n\n## Role\n\n${draft.does || 'Describe what this agent helps with.'}\n\n## Workflow\n\n1. Read the request and the available context.\n2. Do the work this role owns, and record decisions, evidence and open items.\n3. Hand off with what was verified and what still needs validation.\n`;
+    copyText(md, `Copiado. Salve como ~/.claude/agents/${slug(name)}.md`);
   });
+  $('cfgBtn').addEventListener('click', () => {
+    const cfg = Object.fromEntries(allIds().map(id => {
+      const a = store.agents[id], t = team(id);
+      return [id, { role: t ? t.role : 'Meu agente', ...(t ? { file: t.file } : {}), name: a.name, body: a.body, eyes: a.eyes, visor: a.visor, color: a.color, lens: a.lens, ...(t ? {} : { aliases: [slug(a.name)] }) }];
+    }));
+    copyText(JSON.stringify(cfg, null, 2), 'Configuração do time copiada para o app do desktop');
+  });
+
+  function renderCards() {
+    const box = $('cards'); box.innerHTML = '';
+    for (const s of SUGGESTIONS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card still';
+      b.innerHTML = `<span class="av">${charSVG(s.look)}</span><div><b>${esc(s.name)}</b><span>${esc(s.does)}</span></div>`;
+      b.addEventListener('click', () => startNew(s));
+      box.appendChild(b);
+    }
+  }
+
+  // ---------- Elenco + Crachás
+  function renderCast() {
+    const box = $('cast'); box.innerHTML = '';
+    allIds().forEach((id, i) => {
+      const a = store.agents[id];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'actor';
+      b.innerHTML = charSVG(a, { label: `${a.name}, ${roleOf(id)}` }) + `<div class="tag"><span>${String(i + 1).padStart(2, '0')}</span><b>${esc(a.name)}</b></div>`;
+      b.addEventListener('click', () => select(id));
+      box.appendChild(b);
+    });
+  }
+  function renderBadges() {
+    const box = $('badges'); box.innerHTML = '';
+    allIds().forEach((id, i) => {
+      const a = store.agents[id], t = team(id);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'badge';
+      b.style.setProperty('--tint', `linear-gradient(160deg, ${mix(a.color, '#ffffff', .82)}, ${mix(a.color, '#ffffff', .62)})`);
+      b.innerHTML = `<div class="hero"><span class="num">${String(i + 1).padStart(2, '0')}</span>${charSVG(a, { label: a.name })}</div>
+        <div class="info"><div><h3>${esc(a.name)}</h3><div class="r">${esc(roleOf(id))}</div></div><p>${esc(a.does)}</p>
+        <div class="meta"><span>${t ? t.skills + ' skills' : 'meu agente'}</span><span>${esc(MODELS[a.model || ''])}</span></div></div>`;
+      b.addEventListener('click', () => select(id));
+      box.appendChild(b);
+    });
+  }
+  function applyStage() { document.documentElement.dataset.stage = stage; $('stageBtn').textContent = stage === 'claro' ? 'Fundo escuro' : 'Fundo claro'; }
+  $('stageBtn').addEventListener('click', () => { stage = stage === 'claro' ? 'escuro' : 'claro'; try { localStorage.setItem(KEY + '.stage', stage); } catch (e) {} applyStage(); });
 
   // ---------- routing
-  const VIEWS = ['elenco', 'atelie', 'crachas'];
+  const VIEWS = ['agentes', 'elenco', 'crachas'];
+  let view = '';
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else show(v); }
   function show(v) {
-    if (!VIEWS.includes(v)) v = 'elenco';
+    if (!VIEWS.includes(v)) v = 'agentes';
+    view = v;
     for (const x of VIEWS) $('v-' + x).hidden = x !== v;
-    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === v ? 'true' : 'false'));
-    $('stageBtn').hidden = v === 'crachas';
-    if (v === 'elenco') { applyAccent(); renderCast(); }
-    if (v === 'atelie') renderStudio(true);
-    if (v === 'crachas') { applyAccent(); renderBadges(); }
+    document.querySelectorAll('.rail [data-view]').forEach(b => b.setAttribute('aria-current', b.dataset.view === v ? 'page' : 'false'));
+    if (v === 'elenco') renderCast();
+    if (v === 'crachas') renderBadges();
   }
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.view)));
+  document.querySelectorAll('.rail [data-view]').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
   addEventListener('hashchange', () => show(location.hash.slice(1)));
 
-  // ---------- life: eyes follow the pointer inside the visor, wander when idle, blink
+  // ---------- life: eyes follow the pointer, wander when idle, blink
   let pointer = null, lastMove = 0, wander = {};
   addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; lastMove = performance.now(); if (reduced) aim(); }, { passive: true });
-  function visibleChars() { return [...document.querySelectorAll('section:not([hidden]) .char, .pick .char')].filter(s => !s.closest('.opt')); }
+  const living = () => [...document.querySelectorAll('#avatar .char, .dock .char, section:not([hidden]) .actor .char, section:not([hidden]) .badge .char')];
   function aim() {
     const idle = !pointer || performance.now() - lastMove > 2600;
-    visibleChars().forEach((svg, i) => {
+    living().forEach((svg, i) => {
       const look = svg.querySelector('.look'); if (!look) return;
       let dx, dy;
-      if (idle) { const w = wander[i] || { x: 0, y: 0 }; dx = w.x; dy = w.y; }
+      if (idle) { const w = wander[i % 12] || { x: 0, y: 0 }; dx = w.x; dy = w.y; }
       else {
         const r = svg.getBoundingClientRect();
         const vx = pointer.x - (r.left + r.width / 2), vy = pointer.y - (r.top + r.height * .55);
@@ -557,14 +730,18 @@ textarea.out { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); color
   (function loop() { aim(); if (!reduced) requestAnimationFrame(loop); })();
   if (!reduced) (function blink() {
     setTimeout(() => {
-      const list = visibleChars(); const svg = list[Math.floor(Math.random() * list.length)];
+      const list = living(); const svg = list[Math.floor(Math.random() * list.length)];
       const e = svg && svg.querySelector('.eyes');
       if (e) { e.classList.remove('blink'); void e.getBBox(); e.classList.add('blink'); }
       blink();
     }, 700 + Math.random() * 1800);
   })();
 
+  // ---------- boot
+  $('logo').innerHTML = charSVG(store.agents.lead);
   applyStage();
+  renderCards();
+  renderEditor(false); renderList(); renderDock();
   show(location.hash.slice(1));
 })();
 </script>

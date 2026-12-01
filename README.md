@@ -36,7 +36,7 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 | Design Engineer | **Forja** | Blue diamond · focused |
 | Design Reviewer | **Lupa** | Green triangle · alert |
 
-- **Web — [live page](https://vinicioscervantes.github.io/design-agents/mascots/) · source [`mascots/index.html`](mascots/index.html):** open the live page (GitHub Pages, updates on every merge to `main`) or the file in a browser. *Elenco* shows the lineup, *Ateliê* customizes name, shape, eyes, visor, and colors; changes stay pending until you click **Salvar** (or **Descartar alterações**), and "Copy SVG for Figma" exports a mascot, *Crachás* shows role badges. "Copy team config" exports the crew as JSON.
+- **Web — [live page](https://vinicioscervantes.github.io/design-agents/mascots/) · source [`mascots/index.html`](mascots/index.html):** an agent workspace. The left sidebar lists the team and your own agents (search, filters, **+** to create). The center editor sets color, shape, eyes, visor, name, "what should this agent help with?" and model, with **Salvar/Criar agente**; team agents link to their file on GitHub, and your agents export a ready-to-use `.md` for `~/.claude/agents/`. Suggestions along the bottom start new agents, and a dock on the right edge jumps between agents. *Elenco* and *Crachás* (left rail) show the lineup and badges; the rail's monitor icon copies the crew config for the desktop app.
 - **Desktop — [`desktop/`](desktop/):** a native macOS app that keeps the mascots floating above all windows. Drag to move, click to poke, right-click for options; the menu bar icon toggles each mascot. Eyes follow the cursor.
 
   ```bash
@@ -45,7 +45,11 @@ Each agent has a mascot: a geometric shape with a glossy visor and expressive ey
 
   Requires Xcode command-line tools (macOS 13+). To apply your own crew, paste the JSON from *Ateliê* into **Edit configuration…** (menu bar) and choose **Reload**. The user copy lives at `~/Library/Application Support/OrbCrew/crew.json`; `desktop/crew.json` holds the defaults.
 
-  **Menu bar options:** size (miniature, extra small, small, medium, large, huge; names show in a native label on hover or click, so they stay readable at every size), layout (bottom row right/left, top row, right/left column, corner arc, corner group, or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
+  **Menu bar options:** size (miniature, extra small, small, medium, large, huge; names show in a native label on hover or click, so they stay readable at every size), layout (bottom row right/left, top row, right/left column, corner arc, corner group, **side dock** — a pill on the right edge with a **+** that opens the web workspace — or free; dragging switches to free), auto-sleep delay, wake/sleep all, and a state demo.
+
+  **Mascot = agent.** The app keeps one Claude Code agent file per mascot in `~/.claude/agents/`, named after the mascot: *Maestro* becomes `maestro.md` with `name: maestro`, and the file tells the agent "your name is Maestro". Rename a mascot and the app rewrites its file and removes the old one, so the agent answers to the new name in the next session, and the mascot reacts when that agent runs. Team agents are generated from `~/design-agents/agents/` (or the copy bundled in the app); your own agents are generated from the editor. Generated files end with `<!-- orb-crew:<id> -->`; files without that marker are never touched.
+
+  **Create or edit:** the **+** in the side dock (or **New mascot and agent…** in the menu bar, ⌘N) opens a native editor: look, name, what the agent should help with, role, and model. It shows the agent's Claude Code name live and blocks duplicate names. Right-click a mascot → **Edit mascot and agent…** to change or rename it; your own agents can be deleted there.
 
   **States** show what each agent is doing:
 
