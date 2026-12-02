@@ -1,0 +1,5 @@
+# Kept on this machine only: they hold client and project data (repo is public)
+jira/
+context/
+decisions/
+.DS_Store
