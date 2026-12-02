@@ -34,18 +34,33 @@ let layouts: [(String, String)] = [
 let dockEdges: [(String, String)] = [("dir", "Direita"), ("esq", "Esquerda"), ("topo", "Topo"), ("base", "Embaixo"), ("livre", "Flutuando")]
 let dockSnaps: [(String, String)] = [("manter", "Grudar onde soltei"), ("centro", "Grudar e centralizar"), ("inicio", "Grudar no começo (topo ou esquerda)"), ("fim", "Grudar no fim (embaixo ou direita)"), ("nunca", "Nunca grudar, sempre flutuar")]
 let dockStyles: [(String, String)] = [("aba", "Aba colada na borda"), ("pilula", "Pílula escura"), ("vidro", "Vidro translúcido"), ("minimo", "Mínimo (só os mascotes)")]
-let clickActions: [(String, String)] = [("claude", "Abre uma conversa no app Claude"), ("terminal", "Abre o agente no Terminal"), ("cutucar", "Só cutuca o mascote")]
+let clickActions: [(String, String)] = [("claude", "Abre uma conversa no app Claude"), ("app", "Abre o agente no Orb Crew"), ("terminal", "Abre o agente no Terminal"), ("cutucar", "Só cutuca o mascote")]
 let sleepOptions: [(String, Double)] = [("1 minuto", 60), ("2 minutos", 120), ("5 minutos", 300), ("15 minutos", 900), ("Nunca", 0)]
+
+// MARK: - Body extents
+// Where each body shape is drawn inside mascot.html's 200×200 viewBox (rounded strokes included),
+// so the dock can space what you actually see, not the transparent panels around it.
+
+struct BodyExtent { let top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat }
+let bodyExtents: [String: BodyExtent] = [
+    "circulo":   BodyExtent(top: 42, bottom: 174, left: 34, right: 166),
+    "gota":      BodyExtent(top: 24, bottom: 186, left: 36, right: 164),
+    "losango":   BodyExtent(top: 27, bottom: 189, left: 19, right: 181),
+    "nuvem":     BodyExtent(top: 48, bottom: 164, left: 30, right: 172),
+    "cabaca":    BodyExtent(top: 38, bottom: 184, left: 50, right: 150),
+    "triangulo": BodyExtent(top: 26, bottom: 176, left: 17, right: 183),
+    "flor":      BodyExtent(top: 38, bottom: 175, left: 30, right: 170),
+    "quadrado":  BodyExtent(top: 46, bottom: 166, left: 40, right: 160),
+]
 
 // MARK: - Window layers
 // Fixed levels so a click or an app switch can never reorder them: the dock's dark
-// background must stay under the mascots, the names over them, the editor over all.
+// background must stay under the mascots, the names over them.
 
 enum Layer {
     static let dock = NSWindow.Level.floating
     static let mascot = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
     static let label = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
-    static let editor = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 3)
 }
 
 // MARK: - Settings
@@ -90,11 +105,11 @@ enum Settings {
         get { d.stringArray(forKey: "dock.order") ?? [] }
         set { d.set(newValue, forKey: "dock.order") }
     }
-    /// What a click on a mascot does: "claude" opens a Claude Code session calling its agent,
-    /// "terminal" runs `claude --agent <name>` in Terminal, "cutucar" only pokes it.
+    /// What a click on a mascot does: "claude" opens a Claude Code session calling it, "app" opens the agent
+    /// in the Orb Crew window, "terminal" runs `claude --agent <name>`, "cutucar" only pokes it.
     static var clickAction: String {
-        get { d.string(forKey: "click.action") ?? "claude" }
-        set { d.set(newValue, forKey: "click.action") }
+        get { d.string(forKey: "click.action.v3") ?? "claude" }
+        set { d.set(newValue, forKey: "click.action.v3") }
     }
     static var dockStyle: String {
         get { d.string(forKey: "dock.style") ?? "aba" }
@@ -336,7 +351,10 @@ final class SideDock {
     let shape = DockShapeView()
     private let plus = NSButton()
     var onPlus: (() -> Void)?
-    static let plusHeight: CGFloat = 40
+    /// The + glyph and the padding after it; the gap before it belongs to the mascots' spacing.
+    static let plusGlyph: CGFloat = 10.5     // measured height of the "plus" symbol as drawn
+    static let endPad: CGFloat = 16
+    static var plusArea: CGFloat { plusGlyph + endPad }
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -371,10 +389,11 @@ final class SideDock {
         shape.style = style
         panel.hasShadow = style != "minimo"
         let layoutPlus = {
-            let ph = SideDock.plusHeight
+            // a 32 pt hit area centred on the glyph, which sits endPad + glyph/2 from the end of the body
+            let c = SideDock.endPad + SideDock.plusGlyph / 2
             self.plus.frame = horizontal
-                ? NSRect(x: frame.width - f - ph + 4, y: 0, width: ph - 8, height: frame.height)
-                : NSRect(x: 0, y: f + 4, width: frame.width, height: ph - 8)
+                ? NSRect(x: frame.width - f - c - 16, y: 0, width: 32, height: frame.height)
+                : NSRect(x: 0, y: f + c - 16, width: frame.width, height: 32)
         }
         layoutPlus()
         if animated && panel.isVisible {
@@ -601,6 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Right-clicking the Dock icon offers the quick actions.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
+        add(menu, "Agentes…", #selector(openCrewWindow))
         add(menu, mascots.contains { $0.isShown } ? "Esconder equipe" : "Mostrar equipe", #selector(toggleCrew))
         add(menu, "Acordar todos", #selector(wakeAll))
         add(menu, "Pôr todos para dormir", #selector(sleepAll))
@@ -658,6 +678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
+        add(appMenu, "Agentes…", #selector(openCrewWindow), key: "e")
         add(appMenu, "Mostrar ou esconder equipe", #selector(toggleCrew))
         add(appMenu, "Novo mascote e agente…", #selector(newAgent), key: "n")
         appMenu.addItem(.separator())
@@ -696,17 +717,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: create / edit agents
 
-    var editor: EditorWindow?
+    var crewWindow: CrewWindow?
 
     @objc func newAgent() { openEditor(mode: "new", id: nil) }
 
-    func openEditor(mode: String, id: String?) {
-        if let e = editor { e.show(); return }
-        let e = EditorWindow(mode: mode, id: id, app: self)
-        e.onClose = { [weak self] in self?.editor = nil }
-        editor = e
-        e.show()
+    /// The create/edit form now lives in the Orb Crew window.
+    func openEditor(mode: String, id: String?) { openCrew(mode, id: id) }
+
+    /// The Orb Crew window: the agents, with the form to create ("new") or edit ("edit") one.
+    func openCrew(_ view: String? = nil, id: String? = nil) {
+        let w = crewWindow ?? CrewWindow(app: self)
+        crewWindow = w
+        w.show(view, id: id)
     }
+    @objc func openCrewWindow() { openCrew() }
 
     func crewEntry(_ id: String) -> [String: Any]? { Config.readJSON(Config.file)?[id] }
 
@@ -810,9 +834,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let w = panelSize.width, h = panelSize.height
         let edge = Settings.dockEdge
         let horiz = edge == "topo" || edge == "base" || (edge == "livre" && Settings.dockHorizontal)
-        let pad: CGFloat = 8
-        let slot = (horiz ? w : h) * 0.8 + 4          // +4 pt between mascots
-        let L = pad + CGFloat(shown.count) * slot + SideDock.plusHeight
+        // 16 pt of visible space before the first mascot, between mascots and before the +
+        let gap: CGFloat = 16, u = (horiz ? w : h) / 200
+        let ext = shown.map { bodyExtents[$0.data["body"] as? String ?? ""] ?? bodyExtents["circulo"]! }
+        let sizes = ext.map { (horiz ? $0.right - $0.left : $0.bottom - $0.top) * u }
+        let L = gap + sizes.reduce(0, +) + gap * CGFloat(shown.count) + SideDock.plusArea
         let T = (horiz ? h : w) + 12
         let size = horiz ? NSSize(width: L, height: T) : NSSize(width: T, height: L)
         let screen = Settings.dockCenter.flatMap { c in NSScreen.screens.first { $0.frame.contains(c) } } ?? NSScreen.main ?? NSScreen.screens[0]
@@ -842,17 +868,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let body = NSRect(origin: o, size: size)
         dock.place(body: body, edge: edge, horizontal: horiz, style: Settings.dockStyle, animated: animated)
+        var cursor = gap      // distance from the start of the body to the next mascot's visible edge
         for (i, m) in shown.enumerated() {
-            let fr: NSRect
+            let e = ext[i], fr: NSRect
             if horiz {
-                let cx = body.minX + pad + slot * (CGFloat(i) + 0.5)
                 let nudge: CGFloat = edge == "topo" ? 2 : edge == "base" ? -2 : 0
-                fr = NSRect(x: cx - w / 2, y: body.midY - h * 0.52 + nudge, width: w, height: h)
+                let cy = body.midY - (100 - (e.top + e.bottom) / 2) * u      // centre the visible shape across the dock
+                fr = NSRect(x: body.minX + cursor - e.left * u, y: cy - h / 2 + nudge, width: w, height: h)
             } else {
-                let cy = body.maxY - pad - slot * (CGFloat(i) + 0.5)
                 let nudge: CGFloat = edge == "esq" ? -2 : edge == "dir" ? 2 : 0
-                fr = NSRect(x: body.midX - w / 2 + nudge, y: cy - h * 0.52, width: w, height: h)
+                let cx = body.midX + (100 - (e.left + e.right) / 2) * u
+                fr = NSRect(x: cx - w / 2 + nudge, y: body.maxY - cursor + e.top * u - h, width: w, height: h)
             }
+            cursor += sizes[i] + gap
             if animated { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.35; m.panel.animator().setFrame(fr, display: true) } }
             else { m.panel.setFrame(fr, display: true) }
             m.panel.orderFrontRegardless()      // above the dock
@@ -915,24 +943,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openChat(with m: Mascot, in target: String) {
         let agent = m.callName
         guard !agent.isEmpty else { return }
-        if target == "terminal" {
-            let script = FileManager.default.temporaryDirectory.appendingPathComponent("orbcrew-\(agent).command")
-            let body = "#!/bin/zsh -l\ncd ~\nexec claude --agent \(agent)\n"
-            do {
-                try body.write(to: script, atomically: true, encoding: .utf8)
-                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-                NSWorkspace.shared.open(script)
-            } catch { NSSound.beep() }
-            return
+        switch target {
+        case "terminal": openTerminal(agent: agent)
+        case "claude": openClaude(prompt: "@\(agent) ")
+        default: openCrew("edit", id: m.id)
         }
+    }
+
+    /// Maestro coordinating the crew: in the Claude app with the team already mentioned, or as the Terminal session's agent.
+    func callTeam(in target: String) {
+        guard let lead = mascots.first(where: { $0.id == "lead" }) ?? mascots.first else { return }
+        if target == "terminal" { openTerminal(agent: lead.callName); return }
+        let others = mascots.filter { $0 !== lead && $0.data["file"] != nil }.map { "@\($0.callName)" }
+        openClaude(prompt: "@\(lead.callName) coordena o time (\(others.joined(separator: ", "))) para: ")
+    }
+
+    /// A new Claude Code session in the Claude app with `prompt` already typed (not sent).
+    func openClaude(prompt: String) {
         var c = URLComponents()
         c.scheme = "claude"
         c.host = "code"
         c.path = "/new"
-        c.queryItems = [URLQueryItem(name: "q", value: "@\(agent) "), URLQueryItem(name: "prompt", value: "@\(agent) "), URLQueryItem(name: "source", value: "orbcrew")]
+        c.queryItems = [URLQueryItem(name: "q", value: prompt), URLQueryItem(name: "prompt", value: prompt), URLQueryItem(name: "source", value: "orbcrew")]
         if let url = c.url, NSWorkspace.shared.open(url) { return }
         NSSound.beep()
     }
+
+    /// Terminal runs `claude --agent <agent>`, so the whole session is that agent.
+    func openTerminal(agent: String) {
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("orbcrew-\(agent).command")
+        do {
+            try "#!/bin/zsh -l\ncd ~\nexec claude --agent \(agent)\n".write(to: script, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+            NSWorkspace.shared.open(script)
+        } catch { NSSound.beep() }
+    }
+
 
     func clickMenuItem() -> NSMenuItem {
         let sub = NSMenu()
@@ -1163,6 +1209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func rebuildMenu() {
+        crewWindow?.refresh()
         let menu = NSMenu()
         let head = NSMenuItem(title: "Orb Crew", action: nil, keyEquivalent: "")
         head.isEnabled = false
@@ -1201,6 +1248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Pôr todos para dormir", #selector(sleepAll))
         add(menu, demoTimer == nil ? "Ver demonstração dos estados" : "Parar demonstração", #selector(toggleDemo))
         menu.addItem(.separator())
+        add(menu, "Agentes…", #selector(openCrewWindow), key: "e")
         add(menu, "Novo mascote e agente…", #selector(newAgent), key: "n")
         add(menu, "Abrir o Orb Crew na web…", #selector(openAtelie))
         add(menu, "Editar configuração…", #selector(openConfig))

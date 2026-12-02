@@ -22,15 +22,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-swiftc -O -swift-version 5 main.swift Agents.swift Editor.swift -o "$APP/Contents/MacOS/OrbCrew" -framework Cocoa -framework WebKit
+swiftc -O -swift-version 5 main.swift Agents.swift CrewWindow.swift -o "$APP/Contents/MacOS/OrbCrew" -framework Cocoa -framework WebKit
 cp mascot.html crew.json orbcrew-hook.py "$APP/Contents/Resources/"
 # Dock icon
 rm -rf build/AppIcon.iconset
 swift icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
-# editor.html shares the character renderer with mascot.html
+# crew.html shares the character renderer with mascot.html
 sed -n '/---------- color helpers/,/---------- desktop behaviour/p' mascot.html | sed '$d' > build/renderer.js
-awk 'FNR==NR { r = r $0 "\n"; next } /\/\*__RENDERER__\*\// { printf "%s", r; next } { print }' build/renderer.js editor.html > "$APP/Contents/Resources/editor.html"
+awk 'FNR==NR { r = r $0 "\n"; next } /\/\*__RENDERER__\*\// { printf "%s", r; next } { print }' build/renderer.js crew.html > "$APP/Contents/Resources/crew.html"
 # team agent sources, used when ~/design-agents is not cloned
 mkdir -p "$APP/Contents/Resources/agents"
 cp ../agents/*.md "$APP/Contents/Resources/agents/"

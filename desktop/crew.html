@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Orb Crew</title>
+<style>
+  :root {
+    --bg: #141416; --side: #18181b; --surface: #1f1f23; --raised: #27272c; --line: #2a2a30; --line-strong: #3a3a42;
+    --fg: #f1f1f3; --muted: #8e8e98; --faint: #5c5c66; --accent: #8B3FD9;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 14px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* pressables answer the click (Emil: scale .97, 160ms ease-out); hover only where a mouse is */
+  .press { transition: transform 160ms var(--ease-out), background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
+  .press:active { transform: scale(.97); }
+
+  .app { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
+
+  /* ---------- sidebar: the agents ---------- */
+  .side { display: flex; flex-direction: column; min-height: 0; background: var(--side); border-right: 1px solid var(--line); }
+  .drag { height: 40px; flex: none; -webkit-app-region: drag; }
+  .search { display: flex; gap: 8px; padding: 0 12px 10px; }
+  .search label { flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 9px; background: var(--surface); border: 1px solid transparent; color: var(--muted); }
+  .search label:focus-within { border-color: var(--line-strong); }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--fg); }
+  .search input::placeholder { color: var(--faint); }
+  .iconbtn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: var(--fg); color: #111; }
+  .iconbtn svg { width: 16px; height: 16px; }
+  .tabs { display: flex; gap: 14px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .tabs button { position: relative; border: 0; background: none; padding: 6px 0 8px; color: var(--muted); font-size: 13px; }
+  .tabs button[aria-selected="true"] { color: var(--fg); }
+  .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--fg); }
+  .tabs .n { margin-left: 4px; color: var(--faint); font-size: 12px; }
+  .list { flex: 1; overflow-y: auto; padding: 6px; }
+  .group { padding: 10px 8px 4px; color: var(--faint); font-size: 11.5px; font-weight: 500; }
+  .row { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; width: 100%; padding: 7px 8px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+  .row[aria-current="true"] { background: var(--raised); }
+  @media (hover: hover) and (pointer: fine) { .row:hover:not([aria-current="true"]) { background: var(--surface); } }
+  .row .pic { position: relative; width: 40px; height: 40px; }
+  .row .pic .char { width: 100%; height: auto; display: block; }
+  .row .pic i { position: absolute; right: 0; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--side); background: transparent; }
+  .row .pic i[data-s="pensando"] { background: #a78bfa; } .row .pic i[data-s="trabalhando"] { background: #38bdf8; } .row .pic i[data-s="esperando"] { background: #fbbf24; }
+  .row.off .pic { opacity: .45; }
+  .row b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty-list { padding: 24px 12px; color: var(--faint); font-size: 13px; text-align: center; }
+  .foot { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .ghost { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .ghost:hover { color: var(--fg); border-color: var(--line-strong); background: var(--surface); } }
+  .ghost svg { width: 14px; height: 14px; }
+
+  /* ---------- main: create / edit ---------- */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 52px; flex: none; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
+  .bar > * { -webkit-app-region: no-drag; }
+  .bar b { flex: 1; font-weight: 600; -webkit-app-region: drag; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+  .pill[data-s="acordado"]::before { background: #8b8b94; }
+  .pill[data-s="pensando"]::before { background: #a78bfa; animation: blink 1.2s ease-in-out infinite; }
+  .pill[data-s="trabalhando"]::before { background: #38bdf8; animation: blink .7s ease-in-out infinite; }
+  .pill[data-s="esperando"]::before { background: #fbbf24; }
+  .pill[data-s="concluido"]::before { background: #4ade80; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  .form { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .formwrap { width: 100%; max-width: 420px; margin: 0 auto; padding: 4vh 20px 24px; display: grid; gap: 14px; }
+  .formwrap .avatar { width: 84px; margin: 0 auto 4px; }
+  .formwrap .avatar .char { width: 100%; height: auto; display: block; }
+  .swatches { display: grid; grid-template-columns: repeat(9, 22px); justify-content: center; gap: 10px; }
+  .sw { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+  .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .pick { width: 36px; height: 36px; padding: 2px; border: 1px solid transparent; border-radius: 10px; background: transparent; }
+  .pick .char { width: 100%; height: auto; display: block; }
+  @media (hover: hover) and (pointer: fine) { .pick:hover { background: var(--surface); } }
+  .pick[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); }
+  .seg { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .seg button { height: 26px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 12.5px; }
+  .seg button[aria-pressed="true"] { color: var(--fg); border-color: var(--line-strong); background: var(--surface); }
+  .seg .dot { width: 20px; height: 20px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+  .seg .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+  .field { display: grid; gap: 6px; }
+  .field > label { font-size: 13px; font-weight: 500; }
+  .field i { color: #ff6b6b; font-style: normal; }
+  .input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); outline: none; }
+  .input:focus { border-color: var(--line-strong); }
+  .input::placeholder { color: var(--faint); }
+  .input[readonly] { color: var(--muted); }
+  textarea.input { min-height: 66px; resize: vertical; line-height: 1.5; }
+  .small { color: var(--muted); font-size: 12px; }
+  .small code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--fg); }
+  .model { display: flex; align-items: center; gap: 10px; padding-left: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .model span { color: var(--muted); font-size: 13px; }
+  .model select { flex: 1; min-width: 0; padding: 9px 12px 9px 0; border: 0; background: transparent; text-align: right; outline: none; }
+  .formerr { min-height: 1.3em; color: #ff8a8a; font-size: 13px; text-align: center; }
+  .actions { display: flex; justify-content: center; gap: 8px; }
+  .btn { height: 34px; padding: 0 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 500; }
+  .btn.primary { background: var(--fg); color: #111; border-color: transparent; }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .btn.danger { background: transparent; color: var(--muted); }
+  @media (hover: hover) and (pointer: fine) { .btn.danger:hover { color: #ff8a8a; border-color: #5a2a2a; } }
+
+  .sugg { flex: none; padding: 8px 24px 20px; }
+  .sugg > span { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12.5px; }
+  .sugg .rail { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+  .card { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; width: 250px; flex: none; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; text-align: left; }
+  @media (hover: hover) and (pointer: fine) { .card:hover { background: var(--surface); border-color: var(--line-strong); } }
+  .card .char { width: 100%; height: auto; display: block; }
+  .card b { display: block; font-weight: 500; font-size: 13.5px; }
+  .card small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+  .char .float { animation: float 4.6s ease-in-out infinite; }
+  .pick .char .float, .row .char .float, .card .char .float { animation: none; }
+  .char .look { transition: transform .2s ease; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .char .float, .pill::before { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Agentes">
+    <div class="drag"></div>
+    <div class="search">
+      <label><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        <input id="q" type="search" placeholder="Buscar" autocomplete="off" spellcheck="false" aria-label="Buscar agentes"></label>
+      <button class="iconbtn press" id="newBtn" type="button" title="Novo agente (⌘N)" aria-label="Novo agente"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg></button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="all" aria-selected="true">Todos</button>
+      <button type="button" role="tab" data-tab="busy" aria-selected="false">Em ação<span class="n" id="busyN"></span></button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <button class="ghost press" id="callTeam" type="button" title="Abre o Claude com o Maestro já coordenando o time">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="6" r="2.2"/><circle cx="11" cy="6" r="2.2"/><path d="M1.5 13c.6-2 2-3 3.5-3s2.9 1 3.5 3M7.5 13c.6-2 2-3 3.5-3s2.9 1 3.5 3"/></svg>Chamar o time</button>
+    </div>
+  </aside>
+
+  <section class="main">
+    <div class="bar">
+      <b id="fTitle">Novo agente</b>
+      <span class="pill" id="fState" hidden></span>
+      <button class="ghost press" id="fTalk" type="button" hidden title="Abre uma conversa no app Claude com este agente">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>Conversar no Claude</button>
+      <button class="ghost press" id="fCancel" type="button">Cancelar</button>
+    </div>
+    <div class="form">
+      <div class="formwrap">
+        <div class="avatar" id="fAvatar"></div>
+        <div class="swatches" id="fColors" aria-label="Cor"></div>
+        <div class="picks" id="fShapes" aria-label="Forma"></div>
+        <div class="picks" id="fEyes" aria-label="Olhos"></div>
+        <div class="seg" id="fVisor" aria-label="Visor"></div>
+        <div class="field">
+          <label for="fName">Nome<i>*</i></label>
+          <input class="input" id="fName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Novo agente">
+          <div class="small" id="fSlug"></div>
+        </div>
+        <div class="field">
+          <label for="fDoes">Em que este agente deve ajudar?</label>
+          <textarea class="input" id="fDoes" maxlength="400" placeholder="Revisar telas, escrever microcopy ou planejar testes com usuários."></textarea>
+        </div>
+        <div class="field">
+          <label for="fRole">Função</label>
+          <input class="input" id="fRole" maxlength="40" autocomplete="off" placeholder="Ex.: Redator de interface">
+        </div>
+        <label class="model" for="fModel"><span>Modelo</span>
+          <select id="fModel">
+            <option value="">Herdar da sessão</option>
+            <option value="opus">Claude Opus 5.5 · mais capaz</option>
+            <option value="sonnet">Claude Sonnet 5.5 · equilibrado</option>
+            <option value="haiku">Claude Haiku 5.5 · mais rápido</option>
+          </select>
+        </label>
+        <div class="formerr" id="fErr"></div>
+        <div class="actions">
+          <button class="btn danger press" id="fDelete" type="button" hidden>Excluir</button>
+          <button class="btn primary press" id="fSave" type="button" disabled>Criar agente</button>
+        </div>
+      </div>
+      <div class="sugg" id="fSugg"><span>Sugestões</span><div class="rail" id="fRail"></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+/*__RENDERER__*/
+
+  const $ = id => document.getElementById(id);
+  const post = msg => { try { window.webkit.messageHandlers.orbcrew.postMessage(msg); } catch (e) { console.log('post', msg); } };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const slug = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agente';
+  const LABELS = { dormindo: 'Dormindo', acordado: 'Acordado', pensando: 'Pensando', trabalhando: 'Trabalhando', esperando: 'Esperando você', concluido: 'Concluído' };
+  const BUSY = ['pensando', 'trabalhando', 'esperando'];
+
+  let crew = [], tab = 'all';
+  const byId = id => crew.find(m => m.id === id);
+
+  // ---------- sidebar ----------
+  function rowHTML(m) {
+    return `<button class="row${m.visible ? '' : ' off'}" type="button" data-id="${esc(m.id)}" aria-current="${fmode === 'edit' && m.id === fid}">
+      <div class="pic">${charSVG(m)}<i data-s="${BUSY.includes(m.state) ? m.state : ''}"></i></div>
+      <div style="min-width:0"><b>${esc(m.name)}</b><small>${esc(m.role || '@' + m.agent)}</small></div></button>`;
+  }
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const busy = crew.filter(m => BUSY.includes(m.state));
+    $('busyN').textContent = busy.length || '';
+    let list = tab === 'busy' ? busy : crew;
+    if (q) list = list.filter(m => (m.name + ' ' + m.role + ' ' + m.agent).toLowerCase().includes(q));
+    const el = $('list');
+    if (!list.length) { el.innerHTML = `<div class="empty-list">${q ? 'Nenhum agente com esse nome.' : 'Ninguém trabalhando agora.'}</div>`; return; }
+    const team = list.filter(m => m.team), mine = list.filter(m => !m.team);
+    el.innerHTML = (team.length ? '<div class="group">Time de design</div>' + team.map(rowHTML).join('') : '')
+                 + (mine.length ? '<div class="group">Seus agentes</div>' + mine.map(rowHTML).join('') : '');
+  }
+  $('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openForm('edit', r.dataset.id); });
+  $('q').addEventListener('input', renderList);
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+    renderList();
+  });
+
+  // ---------- create / edit ----------
+  const BODIES = [['circulo', 'Círculo'], ['gota', 'Gota'], ['losango', 'Losango'], ['nuvem', 'Nuvem'], ['cabaca', 'Cabaça'], ['triangulo', 'Triângulo'], ['flor', 'Flor'], ['quadrado', 'Quadrado']];
+  const EYES = [['feliz', 'Feliz'], ['focado', 'Focado'], ['curioso', 'Curioso'], ['brilho', 'Brilho'], ['atento', 'Atento'], ['piscada', 'Piscada'], ['pontos', 'Pontos'], ['sono', 'Sono']];
+  const VISORS = [['pilula', 'Pílula'], ['oval', 'Oval'], ['tela', 'Tela']];
+  const COLORS = ['#8B3FD9', '#E5484D', '#FF8A1F', '#FFC53D', '#8CC514', '#2FB67C', '#14B8A6', '#38B6D4', '#1F6BE6',
+                  '#3A4BA8', '#6366F1', '#A855F7', '#E5197A', '#F472B6', '#B23A5A', '#8A5A3C', '#E3C08D', '#F2F2F2'];
+  const LENSES = ['#0B0B0D', '#2A2D35', '#1B2A4A', '#F4F4F2'];
+  const SUGG = [
+    { name: 'Pixel', role: 'Redator de interface', does: 'Escreve e revisa microcopy: botões, erros, estados vazios e onboarding.', body: 'quadrado', eyes: 'feliz', color: '#E5197A' },
+    { name: 'Rampa', role: 'Auditor de acessibilidade', does: 'Audita telas e código contra a WCAG 2.2 e propõe correções.', body: 'flor', eyes: 'atento', color: '#14B8A6' },
+    { name: 'Ritmo', role: 'Motion designer', does: 'Define e revisa animações: propósito, curva, duração e movimento reduzido.', body: 'gota', eyes: 'brilho', color: '#FFC53D' },
+    { name: 'Escuta', role: 'Pesquisador de usuários', does: 'Planeja entrevistas e testes e sintetiza achados em decisões.', body: 'cabaca', eyes: 'curioso', color: '#6366F1' },
+    { name: 'Métrica', role: 'Analista de produto', does: 'Define métricas de sucesso e lê os dados de uso para orientar decisões.', body: 'losango', eyes: 'focado', color: '#2FB67C' },
+    { name: 'Briefing', role: 'Redator de briefs', does: 'Transforma pedidos soltos em briefs claros, com escopo e critérios de pronto.', body: 'nuvem', eyes: 'pontos', color: '#FF8A1F' },
+  ];
+  let fmode = 'new', fid = null, fteam = false, taken = [], original = '';
+  let d = {};
+
+  function picks(box, list, key) {
+    $(box).innerHTML = list.map(([v, t]) => `<button class="pick press" type="button" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${d[key] === v}">${charSVG({ ...d, [key]: v })}</button>`).join('');
+    $(box).querySelectorAll('.pick').forEach(b => b.onclick = () => { d[key] = b.dataset.v; renderForm(); });
+  }
+  function renderForm() {
+    document.documentElement.style.setProperty('--accent', lum(d.color) < .04 ? mix(d.color, '#ffffff', .5) : d.color);
+    $('fAvatar').innerHTML = charSVG(d, { label: d.name || 'Novo agente' });
+    $('fColors').innerHTML = COLORS.map(c => `<button class="sw" type="button" style="background:${c}" aria-label="Cor ${c}" aria-pressed="${c.toUpperCase() === (d.color || '').toUpperCase()}" data-c="${c}"></button>`).join('');
+    $('fColors').querySelectorAll('.sw').forEach(b => b.onclick = () => { d.color = b.dataset.c; renderForm(); });
+    picks('fShapes', BODIES, 'body');
+    picks('fEyes', EYES, 'eyes');
+    $('fVisor').innerHTML = VISORS.map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${d.visor === k}">${t}</button>`).join('')
+      + LENSES.map(c => `<button class="dot" type="button" style="background:${c}" data-l="${c}" aria-label="Cor do visor ${c}" aria-pressed="${c.toUpperCase() === (d.lens || '').toUpperCase()}"></button>`).join('');
+    $('fVisor').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.k) d.visor = b.dataset.k; else d.lens = b.dataset.l; renderForm(); });
+    syncForm();
+  }
+  function syncForm() {
+    const name = (d.name || '').trim(), s = slug(name);
+    const clash = name && taken.includes(name.toLowerCase());
+    $('fSlug').innerHTML = name
+      ? `No Claude Code: <code>@${s}</code>${fmode === 'edit' && original && slug(original) !== s ? ` (antes: <code>@${slug(original)}</code>)` : ''}`
+      : 'O nome vira o nome do agente no Claude Code.';
+    $('fErr').textContent = clash ? 'Já existe um agente com esse nome.' : '';
+    $('fSave').disabled = !name || clash;
+  }
+  function syncHeader() {
+    const m = fmode === 'edit' ? byId(fid) : null;
+    $('fTitle').textContent = m ? m.name : 'Novo agente';
+    $('fState').hidden = !m; $('fTalk').hidden = !m;
+    if (m) { $('fState').dataset.s = m.state; $('fState').textContent = LABELS[m.state] || m.state; }
+    $('fCancel').textContent = m ? 'Desfazer' : 'Limpar';
+  }
+  function fillForm() {
+    syncHeader();
+    $('fSave').textContent = fmode === 'new' ? 'Criar agente' : 'Salvar';
+    $('fName').value = d.name || ''; $('fDoes').value = d.does || ''; $('fRole').value = d.role || ''; $('fModel').value = d.model || '';
+    $('fRole').readOnly = fteam; $('fRole').title = fteam ? 'A função dos agentes do time vem do repositório' : '';
+    $('fDelete').hidden = fmode === 'new' || fteam;
+    $('fSugg').hidden = fmode !== 'new';
+  }
+  function openForm(mode, id) {
+    const m = mode === 'edit' && id ? byId(id) : null;
+    fmode = m ? 'edit' : 'new'; fid = m ? m.id : null;
+    fteam = !!(m && m.team);
+    taken = crew.filter(x => x.id !== fid).map(x => x.name.toLowerCase());
+    d = m ? { name: m.name, does: m.does || '', role: m.role || '', model: m.model || '', body: m.body, eyes: m.eyes, visor: m.visor || 'pilula', color: m.color, lens: m.lens || '#0B0B0D' }
+          : { name: '', does: '', role: '', model: '', body: 'circulo', eyes: 'feliz', visor: 'pilula', color: COLORS[Math.floor(Math.random() * COLORS.length)], lens: '#0B0B0D' };
+    original = d.name;
+    fillForm(); renderForm(); renderList();
+    if (!m) $('fName').focus();
+  }
+  $('fRail').innerHTML = SUGG.map((s, i) => `<button class="card press" type="button" data-i="${i}"><div>${charSVG({ visor: 'pilula', lens: '#0B0B0D', ...s })}</div><div><b>${esc(s.role)}</b><small>${esc(s.does)}</small></div></button>`).join('');
+  $('fRail').querySelectorAll('.card').forEach(b => b.onclick = () => { d = { ...d, ...SUGG[+b.dataset.i], visor: 'pilula', lens: '#0B0B0D' }; fillForm(); renderForm(); });
+  $('fName').oninput = e => { d.name = e.target.value.slice(0, 24); syncForm(); };
+  $('fDoes').oninput = e => { d.does = e.target.value.slice(0, 400); };
+  $('fRole').oninput = e => { d.role = e.target.value.slice(0, 40); };
+  $('fModel').onchange = e => { d.model = e.target.value; };
+  $('fCancel').onclick = () => openForm(fmode, fid);              // back to the saved agent, or an empty form
+  $('fSave').onclick = () => { $('fSave').disabled = true; post({ action: 'save', mode: fmode, id: fid, agent: { ...d, name: d.name.trim() } }); };
+  $('fDelete').onclick = () => post({ action: 'delete', id: fid });
+  $('fTalk').onclick = () => post({ action: 'claudeApp', id: fid });
+  $('newBtn').onclick = () => openForm('new');
+  $('callTeam').onclick = () => post({ action: 'callTeam' });
+
+  // ---------- called by the app ----------
+  window.update = list => {
+    crew = list;
+    if (fmode === 'edit' && !byId(fid)) { openForm('new'); return; }
+    renderList(); syncHeader();
+  };
+  window.showView = (v, id) => openForm(v === 'new' ? 'new' : 'edit', id);
+  window.saved = r => {
+    if (!r.ok) { $('fErr').textContent = r.error || 'Não foi possível salvar.'; syncForm(); return; }
+    if (r.id) openForm('edit', r.id);
+  };
+
+  // keyboard: ⌘N new agent, ⌘K search (no animation for keyboard actions)
+  addEventListener('keydown', e => {
+    if (e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); openForm('new'); }
+    if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); $('q').select(); }
+  });
+
+  // the big avatar's eyes follow the pointer
+  addEventListener('pointermove', e => {
+    const svg = $('fAvatar').querySelector('svg'), look = svg && svg.querySelector('.look'); if (!look) return;
+    const r = svg.getBoundingClientRect(), vx = e.clientX - (r.left + r.width / 2), vy = e.clientY - (r.top + r.height * .55);
+    const dd = Math.hypot(vx, vy) || 1, k = Math.min(1, dd / 260);
+    look.setAttribute('transform', `translate(${(vx / dd * 6 * k).toFixed(1)} ${(vy / dd * 3.5 * k).toFixed(1)})`);
+  }, { passive: true });
+
+  openForm('new');
+  post({ action: 'ready' });
+})();
+</script>
+</body>
+</html>
