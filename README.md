@@ -183,5 +183,5 @@ Rules:
 | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) | `shadcn` | Engineer |
 | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines` | Engineer, Reviewer |
 | [microsoft/playwright-cli](https://github.com/microsoft/playwright-cli) | `playwright-cli` | Engineer, Reviewer |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | `grill-me`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review` | Lead, UX, Engineer, Reviewer |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review` | Lead, UX, Engineer, Reviewer |
 | [BMad Method](https://docs.bmad-method.org/) | `bmad-agent-pm`, Sally | Lead, UX |
