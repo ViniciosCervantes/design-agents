@@ -115,6 +115,11 @@ enum Settings {
         get { d.string(forKey: "dock.style") ?? "aba" }
         set { d.set(newValue, forKey: "dock.style") }
     }
+    /// Speech bubbles beside busy mascots, saying what the agent is doing.
+    static var bubbles: Bool {
+        get { d.object(forKey: "bubbles") == nil ? true : d.bool(forKey: "bubbles") }
+        set { d.set(newValue, forKey: "bubbles") }
+    }
     static var sleepAfter: Double {
         get { d.object(forKey: "sleepAfter") == nil ? 120 : d.double(forKey: "sleepAfter") }
         set { d.set(newValue, forKey: "sleepAfter") }
@@ -231,6 +236,68 @@ final class NameLabel {
         origin.x = min(max(origin.x, screen.minX + 4), screen.maxX - size.width - 4)
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         panel.orderFrontRegardless()
+        hideTimer?.invalidate()
+        if let seconds { hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.hide() } }
+    }
+    func hide() { hideTimer?.invalidate(); panel.orderOut(nil) }
+}
+
+// MARK: - Speech bubble: what a busy agent is doing right now (from the Claude Code hook)
+
+final class Bubble {
+    let panel: NSPanel
+    private let text = NSTextField(wrappingLabelWithString: "")
+    private let bg = NSView()
+    private var hideTimer: Timer?
+    static let maxWidth: CGFloat = 220
+
+    init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 28), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = Layer.label
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        bg.wantsLayer = true
+        bg.layer?.backgroundColor = NSColor(calibratedWhite: 0.98, alpha: 0.97).cgColor
+        bg.layer?.cornerRadius = 12
+        bg.layer?.borderWidth = 0.5
+        bg.layer?.borderColor = NSColor(calibratedWhite: 0, alpha: 0.12).cgColor
+        text.font = .systemFont(ofSize: 12, weight: .medium)
+        text.textColor = NSColor(calibratedWhite: 0.12, alpha: 1)
+        text.maximumNumberOfLines = 2
+        text.lineBreakMode = .byWordWrapping
+        text.cell?.truncatesLastVisibleLine = true
+        bg.addSubview(text)
+        panel.contentView = bg
+    }
+
+    /// Beside the mascot, on the side of the screen with more room, vertically centred on it.
+    func show(_ message: String, beside mascot: NSRect, for seconds: Double? = nil) {
+        let appearing = !panel.isVisible
+        text.stringValue = message
+        text.preferredMaxLayoutWidth = Self.maxWidth - 24
+        let fit = text.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: Self.maxWidth - 24, height: 200)) ?? text.intrinsicContentSize
+        let size = NSSize(width: min(Self.maxWidth, ceil(fit.width) + 24), height: ceil(fit.height) + 14)
+        text.frame = NSRect(x: 12, y: 7, width: size.width - 24, height: ceil(fit.height))
+        let screen = NSScreen.screens.first { $0.frame.intersects(mascot) }?.visibleFrame ?? mascot
+        let leftSide = mascot.midX > screen.midX
+        var origin = NSPoint(x: leftSide ? mascot.minX - size.width - 2 : mascot.maxX + 2,
+                             y: mascot.midY - size.height / 2)
+        origin.x = min(max(origin.x, screen.minX + 4), screen.maxX - size.width - 4)
+        origin.y = min(max(origin.y, screen.minY + 4), screen.maxY - size.height - 4)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        if appearing {
+            // occasional, so a short fade-in; text updates while it is open swap instantly
+            panel.alphaValue = 0
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.16
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+                panel.animator().alphaValue = 1
+            }
+        } else { panel.orderFrontRegardless() }
         hideTimer?.invalidate()
         if let seconds { hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.hide() } }
     }
@@ -420,6 +487,8 @@ final class Mascot: NSObject, WKNavigationDelegate {
     private(set) var state = "dormindo"
     private(set) var stateSince = Date()
     let label = NameLabel()
+    let bubble = Bubble()
+    private(set) var activity = ""
     private var hovering = false
 
     var name: String { data["name"] as? String ?? id }
@@ -459,7 +528,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
 
         grab.onClick = { [weak self] in self?.clicked() }
         // In the dock, dropping a mascot back on it changes its place; dropping it elsewhere sets the crew free.
-        grab.onMoved = { [weak self] in guard let self else { return }; self.label.hide(); self.savePosition(); self.app?.mascotDropped(self) }
+        grab.onMoved = { [weak self] in guard let self else { return }; self.label.hide(); self.savePosition(); self.app?.mascotDropped(self); self.updateBubble() }
         grab.onHover = { [weak self] on in self?.hover(on) }
         grab.contextMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
 
@@ -479,11 +548,31 @@ final class Mascot: NSObject, WKNavigationDelegate {
     }
     func js(_ code: String) { if ready { web.evaluateJavaScript(code, completionHandler: nil) } }
 
+    /// State plus what the agent is doing, from the hook. Busy states show it in the bubble.
+    func setActivity(_ s: String, _ text: String) {
+        activity = text
+        setState(s)
+        updateBubble()
+    }
+
+    func updateBubble() {
+        guard Settings.bubbles, isShown else { bubble.hide(); return }
+        switch state {
+        case "pensando", "trabalhando", "esperando":
+            let msg = activity.isEmpty ? (state == "esperando" ? "Esperando você" : "Pensando…") : activity
+            bubble.show(msg, beside: panel.frame)
+        case "concluido":
+            bubble.show(activity.isEmpty ? "Pronto" : activity, beside: panel.frame, for: 4)
+        default: bubble.hide()
+        }
+    }
+
     func setState(_ s: String) {
         guard states.contains(s) else { return }
         stateSince = Date()
         guard s != state else { return }
         state = s
+        if !["pensando", "trabalhando", "esperando", "concluido"].contains(s) { activity = ""; bubble.hide() }
         js("setState('\(s)')")
         if label.panel.isVisible { label.show(labelText, under: panel.frame, for: hovering ? nil : 2.2) }
         app?.rebuildMenu()
@@ -523,7 +612,7 @@ final class Mascot: NSObject, WKNavigationDelegate {
 
     var isShown: Bool { panel.isVisible }
     func show() { panel.orderFrontRegardless(); UserDefaults.standard.set(false, forKey: "hidden.\(id)") }
-    func hide() { label.hide(); panel.orderOut(nil); UserDefaults.standard.set(true, forKey: "hidden.\(id)") }
+    func hide() { label.hide(); bubble.hide(); panel.orderOut(nil); UserDefaults.standard.set(true, forKey: "hidden.\(id)") }
     func savePosition() { UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "pos.\(id)") }
 
     private func makeMenu() -> NSMenu {
@@ -694,7 +783,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func loadCrew() {
         let previous = Dictionary(uniqueKeysWithValues: mascots.map { ($0.id, $0.state) })
-        mascots.forEach { $0.label.hide(); $0.panel.orderOut(nil) }
+        mascots.forEach { $0.label.hide(); $0.bubble.hide(); $0.panel.orderOut(nil) }
         mascots = []
         let crew = Config.load()
         let agentNames = AgentSync.sync(crew)
@@ -893,7 +982,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var dockDragStart: (dock: NSRect, mascots: [(Mascot, NSRect)])?
 
     func dockDragBegan() {
-        mascots.forEach { $0.label.hide() }
+        mascots.forEach { $0.label.hide(); $0.bubble.hide() }
         dockDragStart = (dock.panel.frame, dockedMascots().map { ($0, $0.panel.frame) })
     }
 
@@ -992,6 +1081,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSMenuItem(title: "Ao clicar no mascote", action: nil, keyEquivalent: "")
         item.submenu = sub
         return item
+    }
+    @objc func toggleBubbles() {
+        Settings.bubbles.toggle()
+        mascots.forEach { $0.updateBubble() }
+        rebuildMenu()
     }
     @objc func pickClick(_ sender: NSMenuItem) {
         guard let k = sender.representedObject as? String else { return }
@@ -1140,7 +1234,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch m.state {
             case "concluido" where age > 6: m.setState("acordado")
             case "acordado" where Settings.sleepAfter > 0 && age > Settings.sleepAfter: m.setState("dormindo")
-            case "pensando", "trabalhando", "esperando": if age > 30 * 60 { m.setState("acordado") }   // stale guard
+            case "pensando", "trabalhando", "esperando":
+                if age > 30 * 60 { m.setState("acordado") }   // stale guard
+                else if m.bubble.panel.isVisible { m.updateBubble() }   // follow the mascot when the dock moves
             default: break
             }
         }
@@ -1156,18 +1252,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             seenStatus[key] = mod
             if Date().timeIntervalSince(mod) > 10 * 60 { continue }       // ignore stale reports
             guard let raw = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            let s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            apply(target: key.lowercased(), state: s)
+            // first line: the state; second line (optional): what the agent is doing, for the bubble
+            let lines = raw.components(separatedBy: "\n")
+            let s = lines[0].trimmingCharacters(in: .whitespaces).lowercased()
+            let text = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespaces) : ""
+            apply(target: key.lowercased(), state: s, text: text)
         }
     }
 
-    func apply(target: String, state: String) {
+    func apply(target: String, state: String, text: String = "") {
         if target == "_all" {
             // "esperando" only affects mascots that are busy; other states affect everyone
-            for m in mascots where state != "esperando" || ["pensando", "trabalhando"].contains(m.state) { m.setState(state) }
+            for m in mascots where state != "esperando" || ["pensando", "trabalhando"].contains(m.state) { m.setActivity(state, text) }
             return
         }
-        for m in mascots where m.aliases.map({ $0.lowercased() }).contains(target) { m.setState(state) }
+        for m in mascots where m.aliases.map({ $0.lowercased() }).contains(target) { m.setActivity(state, text) }
     }
 
     /// current.json: every mascot's state, for status lines or other tools.
@@ -1226,6 +1325,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(layoutMenuItem())
         menu.addItem(dockMenuItem())
         menu.addItem(clickMenuItem())
+        let bub = NSMenuItem(title: "Balões do que os agentes fazem", action: #selector(toggleBubbles), keyEquivalent: "")
+        bub.target = self
+        bub.state = Settings.bubbles ? .on : .off
+        menu.addItem(bub)
         let sleep = NSMenu()
         for (label, secs) in sleepOptions {
             let it = NSMenuItem(title: label, action: #selector(pickSleep(_:)), keyEquivalent: "")

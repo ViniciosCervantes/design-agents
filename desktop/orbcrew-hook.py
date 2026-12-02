@@ -36,13 +36,72 @@ def clean(name):
     return re.sub(r"[^A-Za-z0-9._:-]", "-", str(name or "")).strip("-.").lower()
 
 
-def write(name, state):
+def write(name, state, text=""):
+    """Line 1: the state. Line 2 (optional): what the agent is doing, shown in the mascot's speech bubble."""
     name = clean(name)
     if not name:
         return
     os.makedirs(STATUS, exist_ok=True)
+    text = " ".join(str(text or "").split())
+    if len(text) > 90:
+        text = text[:89].rstrip() + "…"
     with open(os.path.join(STATUS, name), "w") as f:
-        f.write(state)
+        f.write(state + ("\n" + text if text else ""))
+
+
+def base(path):
+    return os.path.basename(str(path or "").rstrip("/")) or "arquivo"
+
+
+# MCP tool suffix -> bubble text (Jira, Confluence, Figma)
+MCP_TEXT = {
+    "getJiraIssue": lambda i: "Lendo {} no Jira".format(i.get("issueIdOrKey") or "a tarefa"),
+    "searchJiraIssuesUsingJql": lambda i: "Buscando tarefas no Jira",
+    "listJiraIssueComments": lambda i: "Lendo comentários no Jira",
+    "getConfluenceContent": lambda i: "Lendo página no Confluence",
+    "searchConfluence": lambda i: "Buscando no Confluence",
+    "create_session": lambda i: "Abrindo o arquivo no Figma",
+    "get_metadata": lambda i: "Lendo a estrutura do Figma",
+    "get_screenshot": lambda i: "Olhando a tela no Figma",
+    "get_design_context": lambda i: "Lendo o design no Figma",
+    "get_variable_defs": lambda i: "Lendo os tokens do Figma",
+    "search_design_system": lambda i: "Buscando componentes no Figma",
+    "get_libraries": lambda i: "Vendo as bibliotecas do Figma",
+    "use_figma": lambda i: i.get("description") or "Desenhando no Figma",
+    "generate_figma_design": lambda i: "Gerando tela no Figma",
+    "generate_diagram": lambda i: "Montando diagrama no FigJam",
+}
+
+
+def activity(tool, i):
+    """A short Portuguese sentence for the bubble, from the tool being called."""
+    i = i if isinstance(i, dict) else {}
+    if tool == "Read":
+        return "Lendo " + base(i.get("file_path"))
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        return "Escrevendo " + base(i.get("file_path") or i.get("notebook_path"))
+    if tool == "Bash":
+        return i.get("description") or "Rodando um comando"
+    if tool in ("Grep", "Glob"):
+        return "Procurando nos arquivos"
+    if tool == "WebSearch":
+        return "Pesquisando: " + str(i.get("query") or "na web")
+    if tool == "WebFetch":
+        return "Lendo uma página da web"
+    if tool == "Skill":
+        return "Usando a skill " + str(i.get("skill") or "")
+    if tool == "ToolSearch":
+        return "Preparando ferramentas"
+    if tool in AGENT_TOOLS:
+        return "Chamando " + str(i.get("subagent_type") or "um agente")
+    if tool in ASK_TOOLS:
+        return "Tenho uma pergunta para você"
+    if tool.startswith("mcp__"):
+        suffix = tool.split("__")[-1]
+        if suffix in MCP_TEXT:
+            return MCP_TEXT[suffix](i)
+        return "Usando " + suffix.replace("_", " ")
+    return "Trabalhando"
 
 
 def known_agents():
@@ -113,43 +172,44 @@ def main():
             called.append(agent)
         save_active(data, called)
         for n in called:
-            write(n, "pensando")
+            write(n, "pensando", "Lendo seu pedido…")
 
     elif event == "SubagentStart" and agent:
-        write(agent, "pensando")
+        write(agent, "pensando", "Começando…")
 
     elif event == "PreToolUse":
+        text = activity(tool, tool_input)
         if tool in AGENT_TOOLS:
-            write(tool_input.get("subagent_type"), "pensando")
+            write(tool_input.get("subagent_type"), "pensando", "Recebi: " + str(tool_input.get("description") or "uma tarefa"))
             for n in doers:              # the agent that delegated keeps working
-                write(n, "trabalhando")
+                write(n, "trabalhando", text)
         elif tool in ASK_TOOLS:
             for n in doers:
-                write(n, "esperando")
+                write(n, "esperando", text)
         else:
             for n in doers:
-                write(n, "trabalhando")
+                write(n, "trabalhando", text)
 
     elif event == "PostToolUse":
         if tool in AGENT_TOOLS and not tool_input.get("run_in_background"):
-            write(tool_input.get("subagent_type"), "concluido")
+            write(tool_input.get("subagent_type"), "concluido", "Pronto, entreguei")
         elif tool in ASK_TOOLS:
             for n in doers:
-                write(n, "trabalhando")
+                write(n, "trabalhando", "Recebi sua resposta")
 
     elif event == "SubagentStop" and agent:
-        write(agent, "concluido")
+        write(agent, "concluido", "Pronto, entreguei")
 
     elif event == "Notification":
         if doers:
             for n in doers:
-                write(n, "esperando")
+                write(n, "esperando", "Esperando você")
         else:
             write("_all", "esperando")   # the app only applies this to mascots that are busy
 
     elif event == "Stop":
         for n in doers:
-            write(n, "concluido")
+            write(n, "concluido", "Pronto")
         save_active(data, [])
 
 
