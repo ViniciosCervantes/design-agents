@@ -1,7 +1,10 @@
 // The Orb Crew window: crew.html in a WKWebView. A sidebar lists the agents; the main pane creates a new
 // agent (with suggestions) or edits the selected one.
 //
-// Page → app (`orbcrew` messages): ready · save · delete · claudeApp · callTeam
+// Each agent also has a decisions log at ~/design-agents/decisions/<agent>.md (the user's design choices the
+// agent records while it works); the page shows it read-only in the agent's "Decisões" tab.
+//
+// Page → app (`orbcrew` messages): ready · save · delete · claudeApp · callTeam · openDecisions · revealDecisions
 // App → page: update(crew) · showView(view, id) · saved(result)
 
 import Cocoa
@@ -41,6 +44,27 @@ final class CrewWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate, WKNa
 
         let res = Bundle.main.resourceURL!
         web.loadFileURL(res.appendingPathComponent("crew.html"), allowingReadAccessTo: res)
+
+        // agents write their decision logs while they work: pick up changes while the window is open
+        watchTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self, self.window.isVisible, let app = self.app else { return }
+            let sig = self.decisionsSignature(app.mascots.map { $0.callName })
+            if sig != self.lastSignature { self.refresh() }
+        }
+    }
+
+    private var watchTimer: Timer?
+    private var lastSignature = ""
+
+    static var decisionsDir: URL { AgentSync.repoDir.appendingPathComponent("decisions", isDirectory: true) }
+    static func decisionsFile(_ agent: String) -> URL { decisionsDir.appendingPathComponent("\(agent).md") }
+
+    /// Modification dates of every decisions file, so the window only re-sends the crew when one changed.
+    private func decisionsSignature(_ agents: [String]) -> String {
+        agents.map { a -> String in
+            let date = (try? FileManager.default.attributesOfItem(atPath: Self.decisionsFile(a).path)[.modificationDate] as? Date) ?? nil
+            return "\(a):\(date?.timeIntervalSince1970 ?? 0)"
+        }.joined(separator: "|")
     }
 
     /// view: "new", or "edit" with the agent's id. Without a view it just comes to the front.
@@ -70,8 +94,12 @@ final class CrewWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate, WKNa
             d["team"] = m.data["file"] != nil
             d["state"] = m.state
             d["visible"] = m.isShown
+            let file = Self.decisionsFile(m.callName)
+            d["decisions"] = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            d["decisionsPath"] = file.path.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
             return d
         }
+        lastSignature = decisionsSignature(app.mascots.map { $0.callName })
         js("update(\(json(list)))")
     }
 
@@ -108,6 +136,17 @@ final class CrewWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate, WKNa
             }
         case "claudeApp": if let m { app.openClaude(prompt: "@\(m.callName) ") }
         case "callTeam": app.callTeam(in: "claude")
+        case "openDecisions", "revealDecisions":
+            guard let m else { return }
+            let file = Self.decisionsFile(m.callName)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                // start an empty log so there is something to open; the agent fills it in as it works
+                try? FileManager.default.createDirectory(at: Self.decisionsDir, withIntermediateDirectories: true)
+                try? "# Decisões — \(m.name)\n\nRegistro das escolhas e correções que valem para o trabalho de \(m.name).\n".write(to: file, atomically: true, encoding: .utf8)
+                refresh()
+            }
+            if action == "revealDecisions" { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+            else { NSWorkspace.shared.open(file) }
         default: break
         }
     }

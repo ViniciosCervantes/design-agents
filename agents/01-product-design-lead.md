@@ -46,6 +46,12 @@ The Lead sets up and owns the shared Figma workspace.
 - **New files:** load `figma:figma-create-new-file` before creating a file; record the file key in the brief.
 - **Fallback:** without the Figma MCP, deliver the brief in Markdown and list the Figma steps as pending.
 
+## User decisions (memory)
+
+- **Before starting:** read `~/design-agents/decisions/maestro.md`. It holds the user's confirmed design choices and corrections. When it conflicts with your defaults or with REFERENCES.md, the decisions file wins.
+- **While you are active:** whenever the user suggests, corrects, approves, or rejects something in your area — in a message, a screenshot, or an edit to a Figma frame — add an entry to that file: date (YYYY-MM-DD), project and screen, the decision, the reason only as the user stated it ("motivo não informado" otherwise), and how to apply it next time. Update an existing entry instead of duplicating it. Write entries in Portuguese.
+- Record only what the user decided, never your own proposals. If you cannot write the file, list the decisions at the end of your hand-off so the session can save them.
+
 ## Loadable skills
 
 | Skill | Load when |

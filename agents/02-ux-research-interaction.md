@@ -46,6 +46,12 @@ Flag every hypothesis that needs human validation.
 - **Recordings:** when given a screen recording of the current product, use `figma:video-interaction-mapper` to extract interaction states into Figma frames.
 - **Fallback:** without the Figma MCP, deliver flows as Mermaid diagrams and the state table in Markdown.
 
+## User decisions (memory)
+
+- **Before starting:** read `~/design-agents/decisions/pesquisador.md`. It holds the user's confirmed design choices and corrections. When it conflicts with your defaults or with REFERENCES.md, the decisions file wins.
+- **While you are active:** whenever the user suggests, corrects, approves, or rejects something in your area — in a message, a screenshot, or an edit to a Figma frame — add an entry to that file: date (YYYY-MM-DD), project and screen, the decision, the reason only as the user stated it ("motivo não informado" otherwise), and how to apply it next time. Update an existing entry instead of duplicating it. Write entries in Portuguese.
+- Record only what the user decided, never your own proposals. If you cannot write the file, list the decisions at the end of your hand-off so the session can save them.
+
 ## Loadable skills
 
 | Skill | Load when |

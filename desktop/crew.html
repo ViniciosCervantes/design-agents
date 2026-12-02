@@ -118,6 +118,33 @@
   .card b { display: block; font-weight: 500; font-size: 13.5px; }
   .card small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.4; }
 
+  /* ---------- profile / decisions switch ---------- */
+  .views { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+  .views button { height: 24px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .views button[aria-selected="true"] { background: var(--raised); color: var(--fg); }
+  .views .n { margin-left: 5px; color: var(--faint); font-size: 11.5px; }
+
+  /* ---------- decisions log ---------- */
+  .dec { flex: 1; overflow-y: auto; }
+  .decwrap { width: 100%; max-width: 640px; margin: 0 auto; padding: 22px 24px 40px; display: grid; gap: 16px; }
+  .dechead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dechead .path { flex: 1; min-width: 0; color: var(--muted); font: 12px ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-user-select: text; user-select: text; }
+  .decintro { margin: 0; color: var(--muted); font-size: 13px; }
+  .decsec { border: 1px solid var(--line); border-radius: 12px; background: var(--side); overflow: hidden; }
+  .decsec h3 { margin: 0; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 600; }
+  .decsec .body { padding: 6px 14px 12px; -webkit-user-select: text; user-select: text; }
+  .decsec ul { margin: 0; padding-left: 16px; }
+  .decsec .body > ul { padding-left: 0; list-style: none; }
+  .decsec .body > ul > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .decsec .body > ul > li:last-child { border-bottom: 0; }
+  .decsec li li { margin-top: 4px; color: var(--muted); font-size: 13px; }
+  .decsec li li strong { color: var(--fg); font-weight: 500; }
+  .decsec p { margin: 8px 0; }
+  .decsec code, .decintro code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; padding: 1px 4px; border-radius: 4px; background: var(--raised); }
+  .decempty { display: grid; justify-items: center; gap: 10px; padding: 9vh 20px; color: var(--muted); text-align: center; }
+  .decempty b { color: var(--fg); font-weight: 500; }
+  .decempty p { margin: 0; max-width: 360px; font-size: 13px; }
+
   .char .float { animation: float 4.6s ease-in-out infinite; }
   .pick .char .float, .row .char .float, .card .char .float { animation: none; }
   .char .look { transition: transform .2s ease; }
@@ -149,6 +176,10 @@
     <div class="bar">
       <b id="fTitle">Novo agente</b>
       <span class="pill" id="fState" hidden></span>
+      <div class="views" id="fViews" role="tablist" aria-label="Seção do agente" hidden>
+        <button type="button" role="tab" data-view="profile" aria-selected="true">Perfil</button>
+        <button type="button" role="tab" data-view="decisions" aria-selected="false">Decisões<span class="n" id="decN"></span></button>
+      </div>
       <button class="ghost press" id="fTalk" type="button" hidden title="Abre uma conversa no app Claude com este agente">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>Conversar no Claude</button>
       <button class="ghost press" id="fCancel" type="button">Cancelar</button>
@@ -188,6 +219,16 @@
         </div>
       </div>
       <div class="sugg" id="fSugg"><span>Sugestões</span><div class="rail" id="fRail"></div></div>
+    </div>
+    <div class="dec" id="dec" hidden>
+      <div class="decwrap">
+        <div class="dechead">
+          <span class="path" id="decPath" title="Arquivo de decisões deste agente"></span>
+          <button class="ghost press" id="decReveal" type="button">Mostrar no Finder</button>
+          <button class="ghost press" id="decOpen" type="button">Abrir arquivo</button>
+        </div>
+        <div id="decBody"></div>
+      </div>
     </div>
   </section>
 </div>
@@ -278,8 +319,9 @@
   function syncHeader() {
     const m = fmode === 'edit' ? byId(fid) : null;
     $('fTitle').textContent = m ? m.name : 'Novo agente';
-    $('fState').hidden = !m; $('fTalk').hidden = !m;
+    $('fState').hidden = !m; $('fTalk').hidden = !m; $('fViews').hidden = !m;
     if (m) { $('fState').dataset.s = m.state; $('fState').textContent = LABELS[m.state] || m.state; }
+    if (m) { const n = countDecisions(m.decisions); $('decN').textContent = n || ''; }
     $('fCancel').textContent = m ? 'Desfazer' : 'Limpar';
   }
   function fillForm() {
@@ -299,6 +341,8 @@
           : { name: '', does: '', role: '', model: '', body: 'circulo', eyes: 'feliz', visor: 'pilula', color: COLORS[Math.floor(Math.random() * COLORS.length)], lens: '#0B0B0D' };
     original = d.name;
     fillForm(); renderForm(); renderList();
+    shownDecisions = null;
+    setView(m ? view : 'profile');                                        // keep the tab when moving between agents
     if (!m) $('fName').focus();
   }
   $('fRail').innerHTML = SUGG.map((s, i) => `<button class="card press" type="button" data-i="${i}"><div>${charSVG({ visor: 'pilula', lens: '#0B0B0D', ...s })}</div><div><b>${esc(s.role)}</b><small>${esc(s.does)}</small></div></button>`).join('');
@@ -314,11 +358,78 @@
   $('newBtn').onclick = () => openForm('new');
   $('callTeam').onclick = () => post({ action: 'callTeam' });
 
+  // ---------- decisions log (read-only view of ~/design-agents/decisions/<agent>.md) ----------
+  let view = 'profile', shownDecisions = null;
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  // A small Markdown reader for the log's shape: "# title", intro paragraphs, "## project" sections, nested "- " lists.
+  function parseDecisions(text) {
+    const intro = [], sections = [];
+    let cur = null;
+    const lines = String(text || '').replace(/\r/g, '').split('\n');
+    for (const line of lines) {
+      if (/^#\s/.test(line)) continue;                                    // the file title; the bar already names the agent
+      const h = line.match(/^##+\s+(.*)/);
+      if (h) { cur = { title: h[1], items: [], paras: [] }; sections.push(cur); continue; }
+      if (!line.trim()) continue;
+      const li = line.match(/^(\s*)[-*]\s+(.*)/);
+      if (!cur) { intro.push(line.trim()); continue; }
+      if (li) cur.items.push({ level: Math.floor(li[1].replace(/\t/g, '  ').length / 2), text: li[2] });
+      else if (cur.items.length && /^\s/.test(line)) cur.items[cur.items.length - 1].text += ' ' + line.trim();
+      else cur.paras.push(line.trim());
+    }
+    return { intro, sections };
+  }
+  function listHTML(items) {
+    let html = '', depth = -1;
+    for (const it of items) {
+      const lvl = Math.min(it.level, depth + 1);
+      if (lvl > depth) { html += '<ul><li>'.repeat(lvl - depth).replace(/<li>$/, '') + '<li>'; }
+      else { html += '</li>' + '</ul></li>'.repeat(depth - lvl) + '<li>'; }
+      html += inline(it.text); depth = lvl;
+    }
+    return depth < 0 ? '' : html + '</li>' + '</ul></li>'.repeat(depth) + '</ul>';
+  }
+  const countDecisions = text => parseDecisions(text).sections.reduce((n, s) => n + s.items.filter(i => i.level === 0).length, 0);
+
+  function renderDecisions(force) {
+    const m = fmode === 'edit' ? byId(fid) : null;
+    if (!m) return;
+    const key = m.id + '\n' + m.decisions;
+    if (!force && key === shownDecisions) return;                        // the app re-sends the crew often; only redraw on change
+    shownDecisions = key;
+    $('decPath').textContent = m.decisionsPath || '';
+    const { intro, sections } = parseDecisions(m.decisions);
+    $('decOpen').textContent = m.decisions ? 'Abrir arquivo' : 'Criar arquivo';
+    $('decReveal').hidden = !m.decisions;
+    if (!sections.length) {
+      $('decBody').innerHTML = `<div class="decempty">${charSVG(m)}<b>Nenhuma decisão registrada ainda</b>
+        <p>Quando ${esc(m.name)} estiver trabalhando e você sugerir, corrigir, aprovar ou recusar algo da área dele, a decisão aparece aqui.</p></div>`;
+      const pic = $('decBody').querySelector('.char'); if (pic) pic.style.width = '64px';
+      return;
+    }
+    $('decBody').innerHTML = (intro.length ? `<p class="decintro">${intro.map(inline).join(' ')}</p>` : '')
+      + sections.map(s => `<section class="decsec"><h3>${inline(s.title)}</h3><div class="body">${s.paras.map(p => `<p>${inline(p)}</p>`).join('')}${listHTML(s.items)}</div></section>`).join('');
+  }
+  function setView(v) {
+    view = v;
+    const showDec = v === 'decisions' && fmode === 'edit';
+    document.querySelectorAll('#fViews button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === (showDec ? 'decisions' : 'profile')));
+    $('dec').hidden = !showDec;
+    document.querySelector('.form').hidden = showDec;
+    $('fCancel').hidden = showDec;
+    if (showDec) renderDecisions(true);
+  }
+  document.querySelectorAll('#fViews button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('decOpen').onclick = () => post({ action: 'openDecisions', id: fid });
+  $('decReveal').onclick = () => post({ action: 'revealDecisions', id: fid });
+
   // ---------- called by the app ----------
   window.update = list => {
     crew = list;
     if (fmode === 'edit' && !byId(fid)) { openForm('new'); return; }
     renderList(); syncHeader();
+    if (view === 'decisions') renderDecisions();
   };
   window.showView = (v, id) => openForm(v === 'new' ? 'new' : 'edit', id);
   window.saved = r => {
